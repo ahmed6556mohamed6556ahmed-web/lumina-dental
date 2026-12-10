@@ -93,10 +93,29 @@
     }
   }
 
+  function nextFreeDay() {
+    var days = L.nextDays(14), doc = L.doctorById(state.doctorId);
+    for (var i = 0; i < days.length; i++) {
+      var iso = days[i].iso;
+      if (iso === state.date) continue;
+      if (doc && doc.days.indexOf(L.parseISO(iso).getDay()) === -1) continue;
+      var free = L.slots(iso, state.doctorId).filter(function (s) { return !s.taken && !s.past; });
+      if (free.length) return iso;
+    }
+    return null;
+  }
+
   function renderSlots() {
     var list = L.slots(state.date, state.doctorId);
     if (!list.length) {
-      $('#slots').innerHTML = '<div class="empty" style="grid-column:1/-1">مفيش مواعيد متاحة في اليوم ده، اختار يوم تاني.</div>';
+      var next = nextFreeDay();
+      $('#slots').innerHTML = '<div class="empty" style="grid-column:1/-1">مفيش مواعيد فاضية في اليوم ده.'
+        + (next ? '<br><button type="button" class="btn btn--sm" id="jumpDay" style="margin-top:12px">أقرب يوم فيه مواعيد: ' + L.fmtDateShort(next) + '</button>' : '<br>جرّب يوم تاني من فوق.')
+        + '</div>';
+      var jb = $('#jumpDay');
+      if (jb) jb.addEventListener('click', function () {
+        state.date = next; state.time = null; renderDates(); renderSlots();
+      });
       return;
     }
     $('#slots').innerHTML = list.map(function (s) {

@@ -155,6 +155,7 @@ window.Api = (function () {
   function saveSettings(p) { return rpc('lumina_settings_save', { p: p }, true).then(keep); }
   function saveService(svc) { return rpc('lumina_service_save', { p: svc }, true).then(keep); }
   function deleteService(id) { return rpc('lumina_service_delete', { p_id: id }, true).then(keep); }
+  function notifyTest() { return rpc('lumina_notify_test', {}, true); }
   function uploadLogo(file) {
     var ext = (file.name.split('.').pop() || 'png').toLowerCase();
     var path = 'logo-' + Date.now() + '.' + ext;
@@ -176,6 +177,6 @@ window.Api = (function () {
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
     config: config, saveSettings: saveSettings, saveService: saveService,
-    deleteService: deleteService, uploadLogo: uploadLogo, norm: norm
+    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, norm: norm
   };
 })();

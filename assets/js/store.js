@@ -69,6 +69,7 @@ window.Lumina = (function () {
     if (st.whatsapp) { CLINIC.whatsapp = String(st.whatsapp).replace(/[^0-9]/g, ''); }
     if (st.address) CLINIC.address = st.address;
     CLINIC.logoUrl = st.logo_url || '';
+    CLINIC.ntfyTopic = st.ntfy_topic || '';
     if (cfg.services && cfg.services.length) {
       SERVICES.length = 0;
       cfg.services.forEach(function (x) {

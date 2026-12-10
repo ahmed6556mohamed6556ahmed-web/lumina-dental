@@ -3,10 +3,12 @@
   'use strict';
   var L = window.Lumina, Api = window.Api;
   if (!L || !Api) return;
+  if (typeof Api.config !== 'function' && window.UI) {
+    window.UI.toast('حدّث الصفحة (Ctrl+F5) — النسخة المحفوظة قديمة', 'err');
+  }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var SESSION = 'lumina.session';
-  var CREDS = { email: 'admin@lumina-dental.com', pass: 'lumina2026' };
   var ST = { new: ['جديد', 'st-new'], confirmed: ['مؤكد', 'st-confirmed'], done: ['مكتمل', 'st-done'], cancelled: ['ملغي', 'st-cancelled'] };
   var state = { view: 'overview', filter: 'all', q: '' };
 
@@ -219,6 +221,11 @@
       + '<div style="display:flex; justify-content:space-between"><span>خدمات مضافة</span><b>' + L.SERVICES.length + '</b></div>'
       + '<div style="display:flex; justify-content:space-between"><span>آخر مزامنة</span><b>' + synced + '</b></div>'
       + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="refresh">تحديث البيانات الآن</button></div></div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>إشعارات الحجز</h2><small>كل حجز جديد بيوصل على تليفون العيادة في نفس اللحظة</small></div></div>'
+      + '<div class="panel__body">'
+      + '<div class="field"><label>موضوع الإشعارات</label><input class="input" id="setNtfy" value="' + esc(c.ntfyTopic || '') + '"></div>'
+      + '<div style="font-size:13px;color:var(--muted);line-height:1.95;margin-top:12px">العيادة تنزّل تطبيق <b>ntfy</b> من المتجر (مجاني)، وتضيف الموضوع اللي فوق، وبعدها كل حجز جديد هيوصلها إشعار فيه اسم المريض والخدمة والدكتور والميعاد وكود الحجز.</div>'
+      + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="notifyTest">ابعت إشعار تجريبي</button></div></div>'
       + '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>ثابتة في النموذج التجريبي</small></div></div>'
       + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.1">السبت – الخميس: 10:00 ص – 9:00 م<br>الجمعة: 2:00 م – 9:00 م<br><span style="color:var(--muted-2); font-size:12.5px">مدة الجلسة 30 دقيقة، وآخر ميعاد قبل الإغلاق بنص ساعة.</span></div></div>';
   }
@@ -236,6 +243,10 @@
   function render() {
     $('#view').innerHTML = VIEWS[state.view]();
     if (L.applyBrand) L.applyBrand();
+    var sn = document.getElementById('sideName');
+    if (sn) sn.textContent = L.CLINIC.name;
+    var sr = document.getElementById('sideRole');
+    if (sr) sr.textContent = 'إدارة العيادة';
     var t = TITLES[state.view];
     $('#pageTitle').textContent = t[0];
     $('#pageSub').textContent = t[1];
@@ -321,6 +332,15 @@
       }), 'تمت إضافة الخدمة');
       return;
     }
+    if (act === 'notifyTest') {
+      el.disabled = true;
+      Api.notifyTest().then(function () {
+        window.UI.toast('تم إرسال إشعار تجريبي');
+      }).catch(function (err) {
+        window.UI.toast(err && err.message ? err.message : 'تعذر إرسال الإشعار', 'err');
+      }).then(function () { el.disabled = false; });
+      return;
+    }
     if (act === 'settingsSave') {
       var patch = {
         clinic_name: $('#setName').value.trim(),
@@ -328,7 +348,8 @@
         tagline: $('#setTagline').value.trim(),
         phone_display: $('#setPhone').value.trim(),
         whatsapp: $('#setWa').value.trim(),
-        address: $('#setAddress').value.trim()
+        address: $('#setAddress').value.trim(),
+        ntfy_topic: $('#setNtfy') ? $('#setNtfy').value.trim() : undefined
       };
       var file = $('#setLogo') && $('#setLogo').files && $('#setLogo').files[0];
       var btn = el;
@@ -435,12 +456,6 @@
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'دخول'; }
       window.UI.toast(err && err.message ? err.message : 'بيانات الدخول غير صحيحة', 'err');
     });
-  });
-
-  $('#demoLogin').addEventListener('click', function () {
-    $('#lEmail').value = CREDS.email;
-    $('#lPass').value = CREDS.pass;
-    $('#loginForm').dispatchEvent(new Event('submit', { cancelable: true }));
   });
 
   if (Api.isStaff()) {

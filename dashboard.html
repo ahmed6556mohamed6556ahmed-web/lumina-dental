@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/main.css">
-<link rel="stylesheet" href="assets/css/dash.css">
+<link rel="stylesheet" href="assets/css/main.css?v=20261210a">
+<link rel="stylesheet" href="assets/css/dash.css?v=20261210a">
 </head>
 <body class="dash-body">
 
@@ -41,8 +41,6 @@
       <div class="field"><label>الإيميل</label><input class="input" id="lEmail" type="email" placeholder="admin@lumina-dental.com" required></div>
       <div class="field" style="margin-top:14px"><label>كلمة السر</label><input class="input" id="lPass" type="password" placeholder="••••••••" required></div>
       <button class="btn btn--block" type="submit" style="margin-top:20px"><svg><use href="#i-lock"/></svg> دخول</button>
-      <button class="btn btn--ghost btn--block" type="button" id="demoLogin" style="margin-top:10px">دخول تجريبي سريع</button>
-      <div class="login-cred">بيانات دخول الاستقبال:<br><b>admin@lumina-dental.com</b><br><b>lumina2026</b></div>
       <div style="margin-top:16px; text-align:center"><a href="index.html" style="font-size:13px; color:var(--muted-2)">رجوع للموقع</a></div>
     </form>
   </div>
@@ -67,7 +65,7 @@
     <a href="index.html" class="nav-item"><svg><use href="#i-arrow-l"/></svg> عرض الموقع</a>
     <div class="side__foot">
       <span class="av">أ</span>
-      <div style="flex:1"><b>أحمد محمود</b><small>مدير العيادة</small></div>
+      <div style="flex:1"><b id="sideName">لومينا دنتال</b><small id="sideRole">إدارة العيادة</small></div>
       <button class="icon-btn" id="logoutBtn" style="background:transparent; border-color:rgba(255,255,255,.16); color:#C7DDD8" title="خروج"><svg><use href="#i-out"/></svg></button>
     </div>
   </aside>
@@ -99,10 +97,10 @@
   </div>
 </div>
 
-<script src="assets/js/api.js"></script>
-<script src="assets/js/store.js"></script>
-<script src="assets/js/ui.js"></script>
-<script src="assets/js/pages.js"></script>
-<script src="assets/js/dashboard.js"></script>
+<script src="assets/js/api.js?v=20261210a"></script>
+<script src="assets/js/store.js?v=20261210a"></script>
+<script src="assets/js/ui.js?v=20261210a"></script>
+<script src="assets/js/pages.js?v=20261210a"></script>
+<script src="assets/js/dashboard.js?v=20261210a"></script>
 </body>
 </html>
