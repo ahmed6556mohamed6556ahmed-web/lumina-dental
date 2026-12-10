@@ -48,7 +48,7 @@
         + '<td class="col-doc" style="color:var(--muted)">' + docName(b.doctorId) + '</td>'
         + '<td style="white-space:nowrap">' + L.fmtDateShort(b.date) + '<br><small style="color:var(--muted-2)">' + L.fmtTime(b.time) + '</small></td>'
         + '<td class="col-status">' + pill(b.status) + '</td>'
-        + '<td>' + rowActions(b) + '</td></tr>';
+        + '<td class="col-actions">' + rowActions(b) + '</td></tr>';
     }).join('');
     return '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>المريض</th><th>الخدمة</th><th>الطبيب</th><th>الموعد</th><th>الحالة</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }

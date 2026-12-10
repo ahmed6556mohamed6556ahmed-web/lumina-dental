@@ -126,3 +126,7 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
   .tbl__actions { flex-direction: column; gap: 6px; }
   .tbl__actions .mini-btn { width: 100%; }
 }
+
+@media (max-width: 520px) {
+  .tbl th:nth-child(6), .tbl td.col-actions { display: none; }
+}
