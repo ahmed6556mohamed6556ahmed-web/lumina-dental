@@ -487,3 +487,7 @@ svg.fill{fill:currentColor; stroke:none}
   }
   .price-table--days td svg{width:15px;height:15px}
 }
+
+/* keep the date strip inside its panel on every screen (it scrolls, page never does) */
+.book-panel, .book-aside, .wiz-pane { min-width: 0; }
+.dates { max-width: 100%; min-width: 0; }
