@@ -11,12 +11,13 @@
     $$('.wiz-pane').forEach(function (p) { p.classList.remove('on'); });
     var pane = $('.wiz-pane[data-pane="' + n + '"]');
     if (pane) pane.classList.add('on');
+    var finished = n === 'done';
     $$('.wiz__step').forEach(function (s) {
       var k = +s.getAttribute('data-wiz');
       s.classList.toggle('active', k === n);
-      s.classList.toggle('done', typeof n === 'number' && k < n);
+      s.classList.toggle('done', finished || (typeof n === 'number' && k < n));
     });
-    $$('.wiz__bar').forEach(function (b, i) { b.classList.toggle('on', typeof n === 'number' && i + 1 < n); });
+    $$('.wiz__bar').forEach(function (b, i) { b.classList.toggle('on', finished || (typeof n === 'number' && i + 1 < n)); });
     var panel = $('.book-panel');
     if (panel) {
       var top = panel.getBoundingClientRect().top + window.scrollY - 90;
