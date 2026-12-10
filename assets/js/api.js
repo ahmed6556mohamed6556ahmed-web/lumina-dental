@@ -155,7 +155,18 @@ window.Api = (function () {
   function saveSettings(p) { return rpc('lumina_settings_save', { p: p }, true).then(keep); }
   function saveService(svc) { return rpc('lumina_service_save', { p: svc }, true).then(keep); }
   function deleteService(id) { return rpc('lumina_service_delete', { p_id: id }, true).then(keep); }
-  function notifyTest() { return rpc('lumina_notify_test', {}, true); }
+  function notifyTest() {
+    var topic = (window.Lumina && window.Lumina.CLINIC && window.Lumina.CLINIC.ntfyTopic || '').trim();
+    if (!topic) return Promise.reject(new Error('اكتب موضوع الإشعارات الأول'));
+    return fetch('https://ntfy.sh/' + encodeURIComponent(topic), {
+      method: 'POST',
+      headers: { 'Title': 'Lumina Dental', 'Priority': 'default', 'Tags': 'white_check_mark' },
+      body: 'إشعار تجريبي من لوحة العيادة — الإشعارات شغالة ✅'
+    }).then(function (res) {
+      if (!res.ok) throw new Error('الإشعار ما وصلش، جرّب تاني');
+      return true;
+    });
+  }
   function uploadLogo(file) {
     var ext = (file.name.split('.').pop() || 'png').toLowerCase();
     var path = 'logo-' + Date.now() + '.' + ext;
