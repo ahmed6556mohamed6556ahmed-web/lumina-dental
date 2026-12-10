@@ -373,7 +373,7 @@ ul{margin:0; padding:0; list-style:none}
   .row2{grid-template-columns:1fr}
   .footer__grid{grid-template-columns:1fr}
   .topbar__side a:last-child{display:none}
-  .wiz__step span{display:none}
+  .wiz__step span:last-child{display:none}
   .float-card--a{inset-inline-start:0; top:8px; padding:10px 12px}
   .float-card--b{inset-inline-end:0; bottom:8px; padding:10px 12px}
 }
@@ -429,4 +429,13 @@ svg.fill{fill:currentColor; stroke:none}
   .page-head{padding-top:32px; padding-bottom:32px}
   .cta-band__actions .btn{width:100%}
   .plan__price{font-size:30px}
+}
+
+/* mobile booking order */
+@media (max-width:1024px){
+  .book-panel{order:1}
+  .book-aside{order:2}
+  .book-aside__list{margin-top:16px}
+  .wiz__step .wiz__dot{width:26px; height:26px; font-size:12px}
+  .wiz{gap:6px}
 }

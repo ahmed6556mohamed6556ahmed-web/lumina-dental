@@ -52,6 +52,23 @@
   document.querySelectorAll('[data-render="doctors"]').forEach(renderDoctors);
   document.querySelectorAll('[data-render="priceTable"]').forEach(renderPriceTable);
 
+
+  // contact form -> whatsapp
+  var cf = document.getElementById('contactForm');
+  if (cf) {
+    cf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = cf.querySelector('[name="name"]').value.trim();
+      var phone = cf.querySelector('[name="phone"]').value.trim();
+      var msg = cf.querySelector('[name="msg"]').value.trim();
+      if (name.length < 3) { window.UI.toast('اكتب اسمك بالكامل', 'err'); return; }
+      if (!/^01[0-9]{9}$/.test(phone.replace(/\s/g, ''))) { window.UI.toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم', 'err'); return; }
+      var text = 'السلام عليكم، أنا ' + name + '\nرقم الموبايل: ' + phone + (msg ? '\n' + msg : '');
+      window.open('https://wa.me/' + L.CLINIC.whatsapp + '?text=' + encodeURIComponent(text), '_blank');
+      window.UI.toast('فتحنا لك واتساب العيادة برسالتك');
+    });
+  }
+
   // re-run reveal observer for injected nodes
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {
