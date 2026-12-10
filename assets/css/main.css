@@ -439,3 +439,18 @@ svg.fill{fill:currentColor; stroke:none}
   .wiz__step .wiz__dot{width:26px; height:26px; font-size:12px}
   .wiz{gap:6px}
 }
+
+/* ---------- mobile overflow guards (390px) ---------- */
+@media (max-width:760px){
+  .book-panel,.wiz-pane,.panel,.card,.price-table,.dates,.slots{min-width:0; max-width:100%}
+  .dates{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; overflow:visible}
+  .date-btn{width:auto}
+  .slots{grid-template-columns:repeat(2,1fr)}
+  .price-table{min-width:0; font-size:13.5px}
+  .price-table th,.price-table td{padding:11px 10px}
+  .price-table th:nth-child(3),.price-table td:nth-child(3),
+  .price-table th:nth-child(4),.price-table td:nth-child(4){display:none}
+  .wiz__bar{min-width:12px}
+  img,svg,iframe,video{max-width:100%}
+  .table-wrap,.tbl{max-width:100%}
+}
