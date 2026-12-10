@@ -23,6 +23,7 @@
   function svcName(id) { var s = L.serviceById(id); return s ? s.name : '—'; }
   function docName(id) { var d = L.doctorById(id); return d ? d.name : '—'; }
   function feeOf(id) { var s = L.serviceById(id); return s ? s.fee : 0; }
+  function paidOf(b) { return (b.price === null || b.price === undefined) ? feeOf(b.serviceId) : +b.price; }
   function sorted() {
     return L.all().slice().sort(function (a, b) {
       if (a.date === b.date) return a.time < b.time ? -1 : 1;
@@ -111,7 +112,7 @@
       if (!map[k]) map[k] = { name: b.name, phone: b.phone, visits: 0, last: b.date, service: b.serviceId, status: b.status, spent: 0 };
       map[k].visits++;
       if (b.date > map[k].last) { map[k].last = b.date; map[k].service = b.serviceId; map[k].status = b.status; }
-      if (b.status === 'done') map[k].spent += feeOf(b.serviceId);
+      if (b.status === 'done') map[k].spent += paidOf(b);
     });
     var rows = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.last < b.last ? 1 : -1; });
     var body = rows.map(function (p) {
@@ -165,7 +166,7 @@
     var done = all.filter(function (b) { return b.status === 'done'; }).length;
     var cancelled = all.filter(function (b) { return b.status === 'cancelled'; }).length;
     var attendance = done + cancelled ? Math.round(done / (done + cancelled) * 100) : 0;
-    var revenue = all.filter(function (b) { return b.status === 'done'; }).reduce(function (s, b) { return s + feeOf(b.serviceId); }, 0);
+    var revenue = all.filter(function (b) { return b.status === 'done'; }).reduce(function (s, b) { return s + paidOf(b); }, 0);
 
     function bars(items, total) {
       var max = Math.max.apply(null, items.map(function (i) { return i.n; }).concat([1]));
@@ -198,6 +199,25 @@
       + '<input class="input" id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value) + '"></div>';
   }
 
+  function hoursPanel() {
+    var keys = [6, 0, 1, 2, 3, 4, 5];
+    var rows = keys.map(function (d) {
+      var h = L.CLINIC.hours[d];
+      var open = !!h;
+      var from = h ? ('0' + Math.floor(h[0] / 60)).slice(-2) + ':' + ('0' + (h[0] % 60)).slice(-2) : '10:00';
+      var to = h ? ('0' + Math.floor(h[1] / 60)).slice(-2) + ':' + ('0' + (h[1] % 60)).slice(-2) : '21:00';
+      return '<div class="hour-row" data-day="' + d + '" style="display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line)">'
+        + '<label style="display:flex; align-items:center; gap:7px; min-width:96px; font-size:14px"><input type="checkbox" class="hour-on"' + (open ? ' checked' : '') + '> ' + L.DAYS[d] + '</label>'
+        + '<input class="input hour-from" type="time" value="' + from + '" style="max-width:120px"' + (open ? '' : ' disabled') + '>'
+        + '<span style="color:var(--muted-2)">—</span>'
+        + '<input class="input hour-to" type="time" value="' + to + '" style="max-width:120px"' + (open ? '' : ' disabled') + '>'
+        + '</div>';
+    }).join('');
+    return '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>شيل العلامة من اليوم لو العيادة مقفولة، والمواعيد المتاحة في صفحة الحجز بتتغير أوتوماتيك</small></div></div>'
+      + '<div class="panel__body">' + rows
+      + '<button class="btn" style="margin-top:16px" data-act="hoursSave">حفظ مواعيد العمل</button></div></div>';
+  }
+
   function settings() {
     var st = L.load(), c = L.CLINIC;
     var synced = st.syncedAt ? st.syncedAt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
@@ -226,8 +246,7 @@
       + '<div class="field"><label>موضوع الإشعارات</label><input class="input" id="setNtfy" value="' + esc(c.ntfyTopic || '') + '"></div>'
       + '<div style="font-size:13px;color:var(--muted);line-height:1.95;margin-top:12px">العيادة تنزّل تطبيق <b>ntfy</b> من المتجر (مجاني)، وتضيف الموضوع اللي فوق، وبعدها كل حجز جديد هيوصلها إشعار فيه اسم المريض والخدمة والدكتور والميعاد وكود الحجز.</div>'
       + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="notifyTest">ابعت إشعار تجريبي</button></div></div>'
-      + '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>ثابتة في النموذج التجريبي</small></div></div>'
-      + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.1">السبت – الخميس: 10:00 ص – 9:00 م<br>الجمعة: 2:00 م – 9:00 م<br><span style="color:var(--muted-2); font-size:12.5px">مدة الجلسة 30 دقيقة، وآخر ميعاد قبل الإغلاق بنص ساعة.</span></div></div>';
+      + hoursPanel();
   }
 
   var VIEWS = { overview: overview, bookings: bookings, patients: patients, services: services, reports: reports, settings: settings };
@@ -272,11 +291,14 @@
       + '<div class="summary__row"><span>الموبايل</span><b>' + b.phone + '</b></div>'
       + '<div class="summary__row"><span>السن</span><b>' + (b.age || '—') + '</b></div>'
       + '<div class="summary__row"><span>سعر الكشف</span><b>' + feeOf(b.serviceId) + ' جنيه</b></div>'
+      + '<div class="summary__row"><span>المبلغ المحصل</span><b>' + (b.price === null || b.price === undefined ? 'لسه متسجلش' : money(b.price) + ' جنيه') + '</b></div>'
       + '</div>'
       + '<div class="field"><label>ملاحظات المريض</label><div class="note" style="background:#FAFCFB; border-color:var(--line); color:var(--muted)">' + (b.notes || 'لا يوجد') + '</div></div>'
       + '<div class="field"><label>رسالة للعيادة (بتظهر للمريض في متابعة الحجز)</label><textarea class="textarea" id="dwReply" placeholder="مثال: تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق">' + (b.reply || '') + '</textarea></div>'
-      + '<div class="field"><label>تغيير الموعد</label><div class="row2"><input class="input" type="date" id="dwDate" value="' + b.date + '"><input class="input" type="time" id="dwTime" value="' + b.time + '"></div></div>';
+      + '<div class="field"><label>تغيير الموعد</label><div class="row2"><input class="input" type="date" id="dwDate" value="' + b.date + '"><input class="input" type="time" id="dwTime" value="' + b.time + '"></div></div>'
+      + '<div class="field"><label>المبلغ المحصل من المريض (قيمة العلاج الفعلية)</label><input class="input" id="dwPrice" type="number" min="0" placeholder="مثال: 1200" value="' + (b.price === null || b.price === undefined ? '' : b.price) + '"></div>';
     var foot = '<button class="btn btn--block" data-act="saveReply" data-id="' + b.id + '">حفظ الرد والموعد</button>';
+    foot += '<button class="btn btn--ghost btn--block" data-act="savePrice" data-id="' + b.id + '">حفظ المبلغ المحصل</button>';
     if (b.status === 'new') foot += '<button class="btn btn--gold" data-act="confirm" data-id="' + b.id + '">تأكيد</button>';
     if (b.status !== 'cancelled' && b.status !== 'done') foot += '<button class="btn btn--ghost" data-act="cancel" data-id="' + b.id + '" style="color:var(--danger)">إلغاء</button>';
     $('#dwFoot').innerHTML = foot;
@@ -343,6 +365,11 @@
 
   /* ---------------- events ---------------- */
   document.addEventListener('change', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('hour-on')) {
+      var row = e.target.closest('.hour-row');
+      row.querySelectorAll('input[type="time"]').forEach(function (i) { i.disabled = !e.target.checked; });
+      return;
+    }
     var t = e.target;
     if (!t || !t.id) return;
     if (t.id === 'qbSvc') { fillDocs(); return; }
@@ -355,6 +382,15 @@
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (act === 'open') { openDrawer(id); return; }
     if (act === 'quickBook') { quickBook(); return; }
+    if (act === 'savePrice') {
+      var pv = $('#dwPrice') ? $('#dwPrice').value : '';
+      Api.setPrice(id, pv === '' ? null : +pv).then(function () {
+        window.UI.toast('تم حفظ المبلغ');
+        return refresh();
+      }).then(function () { openDrawer(id); })
+        .catch(function (err) { window.UI.toast(err && err.message ? err.message : 'ماحفظش', 'err'); });
+      return;
+    }
     if (act === 'qbSave') { saveQuick(); return; }
     if (act === 'confirm') {
       var cur = L.byId(id);
@@ -397,6 +433,17 @@
         icon: $('#newSvcIcon').value,
         sort: 100
       }), 'تمت إضافة الخدمة');
+      return;
+    }
+    if (act === 'hoursSave') {
+      var out = {};
+      var map = { 0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'fri', 6: 'sat' };
+      document.querySelectorAll('.hour-row').forEach(function (row) {
+        var d = +row.getAttribute('data-day');
+        var on = row.querySelector('.hour-on').checked;
+        out[map[d]] = on ? (row.querySelector('.hour-from').value + '-' + row.querySelector('.hour-to').value) : '';
+      });
+      saveCfg(Api.saveSettings({ hours: out }), 'تم حفظ مواعيد العمل');
       return;
     }
     if (act === 'notifyTest') {

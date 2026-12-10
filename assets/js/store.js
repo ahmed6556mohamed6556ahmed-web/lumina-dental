@@ -69,6 +69,19 @@ window.Lumina = (function () {
     if (st.whatsapp) { CLINIC.whatsapp = String(st.whatsapp).replace(/[^0-9]/g, ''); }
     if (st.address) CLINIC.address = st.address;
     CLINIC.logoUrl = st.logo_url || '';
+    if (st.hours && typeof st.hours === 'object') {
+      var map = { 0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'fri', 6: 'sat' };
+      Object.keys(map).forEach(function (k) {
+        var v = st.hours[map[k]];
+        if (typeof v === 'string' && v.indexOf('-') > 0) {
+          var p = v.split('-');
+          var a = p[0].split(':'), b = p[1].split(':');
+          CLINIC.hours[k] = [+a[0] * 60 + +a[1], +b[0] * 60 + +b[1]];
+        } else if (v === '' || v === null) {
+          CLINIC.hours[k] = null;
+        }
+      });
+    }
     CLINIC.ntfyTopic = st.ntfy_topic || '';
     if (cfg.services && cfg.services.length) {
       SERVICES.length = 0;
@@ -143,6 +156,7 @@ window.Lumina = (function () {
     var out = [];
     if (!doc || doc.days.indexOf(dow) === -1) return out;
     var h = CLINIC.hours[dow];
+    if (!h) return out;
     var now = new Date();
     var isToday = iso(now) === dateISO;
     var nowMin = now.getHours() * 60 + now.getMinutes();

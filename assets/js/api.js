@@ -24,7 +24,7 @@ window.Api = (function () {
       id: r.id, code: r.code, name: r.name, phone: r.phone, age: r.age || '',
       notes: r.notes || '', serviceId: r.service_id, doctorId: r.doctor_id,
       date: r.appt_date, time: r.appt_time, status: r.status,
-      reply: r.reply || '', createdAt: r.created_at
+      reply: r.reply || '', createdAt: r.created_at, price: (r.price === null || r.price === undefined) ? null : +r.price
     };
   }
 
@@ -40,6 +40,7 @@ window.Api = (function () {
     if (p.time !== undefined) o.appt_time = p.time;
     if (p.status !== undefined) o.status = p.status;
     if (p.reply !== undefined) o.reply = p.reply;
+    if (p.price !== undefined) o.price = p.price;
     return o;
   }
 
@@ -155,6 +156,7 @@ window.Api = (function () {
   function saveSettings(p) { return rpc('lumina_settings_save', { p: p }, true).then(keep); }
   function saveService(svc) { return rpc('lumina_service_save', { p: svc }, true).then(keep); }
   function deleteService(id) { return rpc('lumina_service_delete', { p_id: id }, true).then(keep); }
+  function setPrice(id, price) { return rpc('lumina_booking_price', { p_id: id, p_price: price }, true); }
   function notifyTest() {
     var topic = (window.Lumina && window.Lumina.CLINIC && window.Lumina.CLINIC.ntfyTopic || '').trim();
     if (!topic) return Promise.reject(new Error('اكتب موضوع الإشعارات الأول'));
@@ -188,6 +190,6 @@ window.Api = (function () {
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
     config: config, saveSettings: saveSettings, saveService: saveService,
-    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, norm: norm
+    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, norm: norm
   };
 })();
