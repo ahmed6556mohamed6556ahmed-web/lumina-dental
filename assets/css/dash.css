@@ -118,7 +118,9 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
 /* mobile: keep the bookings table readable on small screens */
 .only-mob { display: none; }
 @media (max-width: 720px) {
-  .tbl th:nth-child(3), .tbl td.col-doc { display: none; }
+  .tbl th:nth-child(3), .tbl td.col-doc,
+  .tbl th:nth-child(5), .tbl td.col-status { display: none; }
+  .tbl td .only-mob .status-pill { margin-top: 5px; }
   .tbl th, .tbl td { padding: 10px 9px; font-size: 12.5px; }
   .tbl td .only-mob { display: block; color: var(--muted-2); font-size: 11px; margin-top: 3px; }
   .tbl__actions { flex-direction: column; gap: 6px; }
