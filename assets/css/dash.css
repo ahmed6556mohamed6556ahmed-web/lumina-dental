@@ -114,3 +114,13 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
   .menu-btn{display:grid !important}
 }
 .menu-btn{display:none; width:38px; height:38px; border-radius:11px; border:1px solid var(--line); background:#fff; place-items:center; color:var(--ink)}
+
+/* mobile: keep the bookings table readable on small screens */
+.only-mob { display: none; }
+@media (max-width: 720px) {
+  .tbl th:nth-child(3), .tbl td.col-doc { display: none; }
+  .tbl th, .tbl td { padding: 10px 9px; font-size: 12.5px; }
+  .tbl td .only-mob { display: block; color: var(--muted-2); font-size: 11px; margin-top: 3px; }
+  .tbl__actions { flex-direction: column; gap: 6px; }
+  .tbl__actions .mini-btn { width: 100%; }
+}
