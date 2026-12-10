@@ -284,12 +284,78 @@
   }
   function closeDrawer() { $('#drawer').classList.remove('open'); }
 
+  function quickBook() {
+    var today = new Date().toISOString().slice(0, 10);
+    var svcOpts = L.SERVICES.filter(function (x) { return x.active !== false; })
+      .map(function (x) { return '<option value="' + x.id + '">' + x.name + '</option>'; }).join('');
+    $('#dwTitle').textContent = 'حجز سريع من الاستقبال';
+    $('#dwSub').textContent = 'اكتب بيانات المريض والموعد، والكود هيظهر لك في الآخر';
+    $('#dwBody').innerHTML =
+      '<div class="field"><label>اسم المريض</label><input class="input" id="qbName" placeholder="اسم المريض"></div>'
+      + '<div class="field"><label>الموبايل</label><input class="input" id="qbPhone" type="tel" placeholder="01xxxxxxxxx"></div>'
+      + '<div class="field"><label>الخدمة</label><select class="input" id="qbSvc">' + svcOpts + '</select></div>'
+      + '<div class="field"><label>الدكتور</label><select class="input" id="qbDoc"></select></div>'
+      + '<div class="field"><label>الميعاد</label><div class="row2"><input class="input" type="date" id="qbDate" value="' + today + '"><input class="input" type="time" id="qbTime" value="10:00"></div></div>'
+      + '<div id="qbHint" style="font-size:12.5px;color:var(--muted);line-height:1.9"></div>';
+    $('#dwFoot').innerHTML = '<button class="btn btn--block" data-act="qbSave">حجز وحفظ</button>';
+    $('#drawer').classList.add('open');
+    fillDocs();
+  }
+
+  function fillDocs() {
+    var svc = $('#qbSvc') ? $('#qbSvc').value : '';
+    var list = L.doctorsFor(svc);
+    if (!list.length) list = L.DOCTORS;
+    var sel = $('#qbDoc');
+    if (!sel) return;
+    sel.innerHTML = list.map(function (d) { return '<option value="' + d.id + '">' + d.name + '</option>'; }).join('');
+    hintSlots();
+  }
+
+  function hintSlots() {
+    var el = $('#qbHint'); if (!el) return;
+    var d = $('#qbDate').value, doc = $('#qbDoc').value;
+    if (!d) { el.textContent = ''; return; }
+    var free = L.slots(d, doc).filter(function (s) { return !s.taken && !s.past; });
+    el.innerHTML = free.length
+      ? 'مواعيد فاضية في اليوم ده: <b>' + free.slice(0, 8).map(function (s) { return L.fmtTime(s.time); }).join(' · ') + '</b>'
+      : 'مفيش مواعيد فاضية للدكتور ده في اليوم ده — اختار يوم تاني.';
+  }
+
+  function saveQuick() {
+    var name = ($('#qbName').value || '').trim(), phone = ($('#qbPhone').value || '').trim();
+    var svc = $('#qbSvc').value, doc = $('#qbDoc').value, d = $('#qbDate').value, t = $('#qbTime').value;
+    if (name.length < 3) { window.UI.toast('اكتب اسم المريض', 'err'); return; }
+    if (!/^01[0-9]{9}$/.test(phone.replace(/\s/g, ''))) { window.UI.toast('رقم الموبايل مش صحيح', 'err'); return; }
+    if (!d || !t) { window.UI.toast('اختار التاريخ والساعة', 'err'); return; }
+    var btn = document.querySelector('[data-act="qbSave"]'); if (btn) btn.disabled = true;
+    Api.createBooking({ name: name, phone: phone.replace(/\s/g, ''), serviceId: svc, doctorId: doc, date: d, time: t })
+      .then(function (b) {
+        window.UI.toast('تم الحجز — الكود ' + b.code);
+        closeDrawer();
+        refresh();
+      })
+      .catch(function (err) {
+        window.UI.toast(err && err.message ? err.message : 'الحجز ما تمش', 'err');
+      })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
   /* ---------------- events ---------------- */
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'qbSvc') { fillDocs(); return; }
+    if (t.id === 'qbDate' || t.id === 'qbDoc' || t.id === 'qbTime') { hintSlots(); return; }
+  });
+
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (act === 'open') { openDrawer(id); return; }
+    if (act === 'quickBook') { quickBook(); return; }
+    if (act === 'qbSave') { saveQuick(); return; }
     if (act === 'confirm') {
       var cur = L.byId(id);
       mutate(id, { status: 'confirmed', reply: (cur && cur.reply) || 'تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق.' }, 'تم تأكيد الحجز', function () { openDrawer(id); });
@@ -298,6 +364,7 @@
     if (act === 'done') { mutate(id, { status: 'done' }, 'تم تسجيل حضور المريض'); return; }
     if (act === 'cancel') { if (!window.confirm('متأكد من إلغاء الحجز؟')) return; mutate(id, { status: 'cancelled' }, 'تم إلغاء الحجز', closeDrawer); return; }
     if (act === 'refresh') { refresh().then(function () { window.UI.toast('تم تحديث البيانات'); }); return; }
+    if (act === 'qbSave') { saveQuick(); return; }
     if (act === 'svcSave') {
       var tr = el.closest('tr');
       var payload = {
