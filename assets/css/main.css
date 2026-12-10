@@ -454,3 +454,36 @@ svg.fill{fill:currentColor; stroke:none}
   img,svg,iframe,video{max-width:100%}
   .table-wrap,.tbl{max-width:100%}
 }
+
+/* ---------- mobile card tables (390px): no horizontal scroll, labelled rows ---------- */
+@media (max-width:760px){
+  .price-table--cards{display:block; width:100%; border-collapse:separate; border:0; background:transparent}
+  .price-table--cards thead{display:none}
+  .price-table--cards tbody{display:block; width:100%}
+  .price-table--cards tr{
+    display:grid; grid-template-columns:1fr auto; align-items:baseline;
+    gap:6px 12px; margin:0 0 10px; padding:14px 16px;
+    background:#fff; border:1px solid var(--line); border-radius:14px;
+  }
+  .price-table--cards td{display:block; border:0; padding:0; text-align:start; font-size:13.5px}
+  .price-table--cards td:first-child{grid-column:1/-1; font-size:14.5px; margin-bottom:2px}
+  .price-table--cards td[data-l]:not([data-l=""])::before{
+    content:attr(data-l) ": "; color:var(--muted-2); font-size:12px;
+  }
+  .price-table--cards td:nth-child(2),.price-table--cards td:nth-child(3){display:block}
+  .price-table--cards td:nth-child(4){display:block; color:var(--muted-2); font-size:12px}
+  .price-table--cards td:nth-child(5){grid-column:2; grid-row:2; justify-self:end; align-self:center}
+  .price-table--cards td:nth-child(4){grid-column:1/-1}
+  .days-table-wrap{overflow:visible}
+}
+
+@media (max-width:760px){
+  .price-table--days tr{display:block; padding:16px}
+  .price-table--days td{display:inline-flex; align-items:center; gap:5px}
+  .price-table--days td:first-child{display:block; width:100%; margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+  .price-table--days td:not(:first-child){
+    display:inline-flex; margin:3px 0 3px 6px; padding:5px 10px; border-radius:9px;
+    background:var(--sand); font-size:12.5px; color:var(--muted);
+  }
+  .price-table--days td svg{width:15px;height:15px}
+}

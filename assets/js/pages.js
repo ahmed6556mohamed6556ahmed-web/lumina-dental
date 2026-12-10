@@ -40,10 +40,10 @@
     var rows = L.SERVICES.map(function (s) {
       var docs = L.doctorsFor(s.id).map(function (d) { return d.name.replace('د. ', ''); }).join('، ');
       return '<tr><td><b>' + s.name + '</b><br><small style="color:var(--muted-2)">' + docs + '</small></td>'
-        + '<td>' + nf(s.fee) + ' ج</td><td>من ' + nf(s.from) + ' ج</td><td>' + s.dur + ' دقيقة</td>'
-        + '<td><a class="link-arrow" href="booking.html?service=' + s.id + '">احجز</a></td></tr>';
+        + '<td data-l="سعر الكشف">' + nf(s.fee) + ' ج</td><td data-l="يبدأ من">من ' + nf(s.from) + ' ج</td><td data-l="مدة الجلسة">' + s.dur + ' دقيقة</td>'
+        + '<td data-l="">' + '<a class="link-arrow" href="booking.html?service=' + s.id + '">احجز</a></td></tr>';
     }).join('');
-    el.innerHTML = '<div style="overflow-x:auto"><table class="price-table"><thead><tr>'
+    el.innerHTML = '<div style="overflow-x:auto"><table class="price-table price-table--cards"><thead><tr>'
       + '<th>الخدمة</th><th>سعر الكشف</th><th>يبدأ من</th><th>مدة الجلسة</th><th></th>'
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
