@@ -161,6 +161,46 @@
       + '</div><button class="btn" style="margin-top:18px" data-act="svcAdd">إضافة الخدمة</button></div></div>';
   }
 
+  function daysBoxes(sel, idPrefix) {
+    return L.DAYS.map(function (d, i) {
+      var on = sel.indexOf(i) > -1;
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:0 8px 6px 0;font-size:13px">'
+        + '<input type="checkbox" class="' + idPrefix + '" value="' + i + '"' + (on ? ' checked' : '') + '> ' + d + '</label>';
+    }).join('');
+  }
+
+  function svcBoxes(sel, cls) {
+    return L.SERVICES.map(function (x) {
+      var on = sel.indexOf(x.id) > -1;
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:0 10px 6px 0;font-size:13px">'
+        + '<input type="checkbox" class="' + cls + '" value="' + x.id + '"' + (on ? ' checked' : '') + '> ' + x.name + '</label>';
+    }).join('');
+  }
+
+  function doctorsView() {
+    var rows = L.DOCTORS.map(function (d) {
+      var count = L.all().filter(function (b) { return b.doctorId === d.id; }).length;
+      return '<tr data-doc="' + d.id + '">'
+        + '<td><input class="input doc-name" style="padding:7px 10px;font-size:13.5px;min-width:150px" value="' + esc(d.name) + '">'
+        + '<small style="color:var(--muted-2);display:block;margin-top:4px">' + count + ' حجز</small></td>'
+        + '<td><input class="input doc-role" style="padding:7px 10px;font-size:13px;min-width:130px" value="' + esc(d.role) + '"></td>'
+        + '<td>' + daysBoxes(d.days, 'doc-day') + '</td>'
+        + '<td>' + svcBoxes(d.services, 'doc-svc') + '</td>'
+        + '<td><div class="tbl__actions"><button class="mini-btn ok" data-act="docSave" data-id="' + d.id + '">حفظ</button>'
+        + '<button class="mini-btn bad" data-act="docDel" data-id="' + d.id + '">حذف</button></div></td></tr>';
+    }).join('');
+    return '<div class="panel"><div class="panel__head"><div><h2>الأطباء</h2><small>عدّل اسم الدكتور أو أيامه أو الخدمات اللي بيعملها، والتغيير بيظهر على الموقع وفي خطوات الحجز</small></div></div>'
+      + '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>الخدمات</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>إضافة دكتور جديد</h2><small>بيظهر فورًا في صفحة الأطباء وفي اختيار الدكتور وقت الحجز</small></div></div>'
+      + '<div class="panel__body"><div class="row2">'
+      + '<div class="field"><label>الاسم</label><input class="input" id="newDocName" placeholder="د. اسم الدكتور"></div>'
+      + '<div class="field"><label>التخصص</label><input class="input" id="newDocRole" placeholder="مثال: أخصائي علاج جذور"></div>'
+      + '</div><div class="field" style="margin-top:14px"><label>نبذة قصيرة</label><input class="input" id="newDocBio" placeholder="سطرين عن خبرته"></div>'
+      + '<div class="field" style="margin-top:14px"><label>أيام العمل</label><div>' + daysBoxes([], 'newdoc-day') + '</div></div>'
+      + '<div class="field" style="margin-top:10px"><label>الخدمات اللي بيعملها</label><div>' + svcBoxes([], 'newdoc-svc') + '</div></div>'
+      + '<button class="btn" style="margin-top:16px" data-act="docAdd">إضافة الدكتور</button></div></div>';
+  }
+
   function reports() {
     var all = L.all();
     var done = all.filter(function (b) { return b.status === 'done'; }).length;
@@ -249,12 +289,13 @@
       + hoursPanel();
   }
 
-  var VIEWS = { overview: overview, bookings: bookings, patients: patients, services: services, reports: reports, settings: settings };
+  var VIEWS = { overview: overview, bookings: bookings, patients: patients, services: services, doctors: doctorsView, reports: reports, settings: settings };
   var TITLES = {
     overview: ['نظرة عامة', 'ملخص أداء العيادة النهاردة'],
     bookings: ['الحجوزات', 'كل الحجوزات — أكّد أو ألغِ أو رد على المرضى'],
     patients: ['المرضى', 'ملفات المرضى وعدد الزيارات'],
     services: ['الخدمات والأسعار', 'عدّل أسعار الكشف والخدمات'],
+    doctors: ['الأطباء', 'أيام العمل والخدمات اللي كل دكتور بيعملها'],
     reports: ['التقارير', 'أداء العيادة والإيرادات'],
     settings: ['الإعدادات', 'بيانات العيادة والتذكيرات']
   };
@@ -401,6 +442,35 @@
     if (act === 'cancel') { if (!window.confirm('متأكد من إلغاء الحجز؟')) return; mutate(id, { status: 'cancelled' }, 'تم إلغاء الحجز', closeDrawer); return; }
     if (act === 'refresh') { refresh().then(function () { window.UI.toast('تم تحديث البيانات'); }); return; }
     if (act === 'qbSave') { saveQuick(); return; }
+    if (act === 'docSave') {
+      var dtr = el.closest('tr');
+      var days = [...dtr.querySelectorAll('.doc-day:checked')].map(function (x) { return +x.value; });
+      var svcs = [...dtr.querySelectorAll('.doc-svc:checked')].map(function (x) { return x.value; });
+      saveCfg(Api.saveDoctor({
+        id: id,
+        name: dtr.querySelector('.doc-name').value.trim(),
+        role: dtr.querySelector('.doc-role').value.trim(),
+        days: days, services: svcs
+      }), 'تم حفظ بيانات الدكتور');
+      return;
+    }
+    if (act === 'docDel') {
+      if (!window.confirm('متأكد من حذف الدكتور؟')) return;
+      saveCfg(Api.deleteDoctor(id), 'تم حذف الدكتور');
+      return;
+    }
+    if (act === 'docAdd') {
+      var nm2 = $('#newDocName').value.trim();
+      if (nm2.length < 3) { window.UI.toast('اكتب اسم الدكتور', 'err'); return; }
+      var ndays = [...document.querySelectorAll('.newdoc-day:checked')].map(function (x) { return +x.value; });
+      var nsvc = [...document.querySelectorAll('.newdoc-svc:checked')].map(function (x) { return x.value; });
+      if (!ndays.length) { window.UI.toast('اختار يوم عمل واحد على الأقل', 'err'); return; }
+      saveCfg(Api.saveDoctor({
+        name: nm2, role: $('#newDocRole').value.trim(), bio: $('#newDocBio').value.trim(),
+        days: ndays, services: nsvc, sort: 100
+      }), 'تمت إضافة الدكتور');
+      return;
+    }
     if (act === 'svcSave') {
       var tr = el.closest('tr');
       var payload = {

@@ -156,6 +156,8 @@ window.Api = (function () {
   function saveSettings(p) { return rpc('lumina_settings_save', { p: p }, true).then(keep); }
   function saveService(svc) { return rpc('lumina_service_save', { p: svc }, true).then(keep); }
   function deleteService(id) { return rpc('lumina_service_delete', { p_id: id }, true).then(keep); }
+  function saveDoctor(doc) { return rpc('lumina_doctor_save', { p: doc }, true).then(keep); }
+  function deleteDoctor(id) { return rpc('lumina_doctor_delete', { p_id: id }, true).then(keep); }
   function setPrice(id, price) { return rpc('lumina_booking_price', { p_id: id, p_price: price }, true); }
   function notifyTest() {
     var topic = (window.Lumina && window.Lumina.CLINIC && window.Lumina.CLINIC.ntfyTopic || '').trim();
@@ -190,6 +192,6 @@ window.Api = (function () {
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
     config: config, saveSettings: saveSettings, saveService: saveService,
-    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, norm: norm
+    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, saveDoctor: saveDoctor, deleteDoctor: deleteDoctor, norm: norm
   };
 })();

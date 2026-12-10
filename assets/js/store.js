@@ -83,6 +83,14 @@ window.Lumina = (function () {
       });
     }
     CLINIC.ntfyTopic = st.ntfy_topic || '';
+    if (cfg.doctors && cfg.doctors.length) {
+      DOCTORS.length = 0;
+      cfg.doctors.forEach(function (d) {
+        DOCTORS.push({ id: d.id, name: d.name, role: d.role || '', bio: d.bio || '',
+          img: d.img || 'assets/img/doc-1.jpg', days: d.days || [], services: d.services || [],
+          exp: d.exp || 12 });
+      });
+    }
     if (cfg.services && cfg.services.length) {
       SERVICES.length = 0;
       cfg.services.forEach(function (x) {
