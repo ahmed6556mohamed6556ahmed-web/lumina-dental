@@ -176,8 +176,10 @@
 
   // load the real availability for the next 14 days first
   var today = new Date();
-  Api.busy(L.iso(today), L.iso(new Date(today.getTime() + 14 * 86400000)))
-    .then(function (rows) { L.setBusy(rows); })
-    .catch(function () { window.UI.toast('تعذر تحديث المواعيد المتاحة، جرّب تحديث الصفحة', 'err'); })
-    .then(boot);
+  Promise.all([
+    Api.config().then(function (cfg) { L.applyConfig(cfg); }).catch(function () {}),
+    Api.busy(L.iso(today), L.iso(new Date(today.getTime() + 14 * 86400000)))
+      .then(function (rows) { L.setBusy(rows); })
+      .catch(function () { window.UI.toast('تعذر تحديث المواعيد المتاحة، جرّب تحديث الصفحة', 'err'); })
+  ]).then(boot);
 })();

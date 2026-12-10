@@ -13,6 +13,11 @@
   function pill(s) { var t = ST[s] || ST.new; return '<span class="status-pill ' + t[1] + '">' + t[0] + '</span>'; }
   function ini(n) { return (n || '?').trim().charAt(0); }
   function money(n) { return n.toLocaleString('en-US'); }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  var ICONS = ['tooth', 'braces', 'implant', 'sparkle', 'shield', 'smile', 'scalpel', 'award'];
   function svcName(id) { var s = L.serviceById(id); return s ? s.name : '—'; }
   function docName(id) { var d = L.doctorById(id); return d ? d.name : '—'; }
   function feeOf(id) { var s = L.serviceById(id); return s ? s.fee : 0; }
@@ -126,14 +131,31 @@
     var rows = L.SERVICES.map(function (s) {
       var docs = L.doctorsFor(s.id).map(function (d) { return d.name.replace('د. ', ''); }).join('، ') || '—';
       var count = L.all().filter(function (b) { return b.serviceId === s.id; }).length;
-      return '<tr><td><div class="who"><span class="av" style="background:var(--mint); color:var(--teal)"><svg style="width:16px;height:16px"><use href="#i-' + s.icon + '"/></svg></span><div><b>' + s.name + '</b><small>' + count + ' حجز</small></div></div></td>'
-        + '<td><b style="font-family:var(--ff-head)">' + feeOf(s.id) + '</b> <span style="font-size:12px; color:var(--muted-2)">ج</span></td>'
-        + '<td>' + s.from.toLocaleString('en-US') + ' ج</td><td>' + s.dur + ' دقيقة</td>'
+      return '<tr data-svc="' + s.id + '">'
+        + '<td><input class="input svc-name" style="padding:7px 10px; font-size:13.5px; min-width:150px" value="' + esc(s.name) + '">'
+        + '<small style="color:var(--muted-2); display:block; margin-top:4px">' + count + ' حجز</small></td>'
+        + '<td><input class="input svc-fee" type="number" style="padding:7px 10px; max-width:92px; font-size:13.5px" value="' + s.fee + '"></td>'
+        + '<td><input class="input svc-from" type="number" style="padding:7px 10px; max-width:104px; font-size:13.5px" value="' + s.from + '"></td>'
+        + '<td><input class="input svc-dur" type="number" style="padding:7px 10px; max-width:80px; font-size:13.5px" value="' + s.dur + '"></td>'
         + '<td style="color:var(--muted); font-size:13px">' + docs + '</td>'
-        + '<td><span class="status-pill st-confirmed">مفعّل</span></td></tr>';
+        + '<td><div class="tbl__actions"><button class="mini-btn ok" data-act="svcSave" data-id="' + s.id + '">حفظ</button>'
+        + '<button class="mini-btn bad" data-act="svcDel" data-id="' + s.id + '">حذف</button></div></td></tr>';
     }).join('');
-    return '<div class="panel"><div class="panel__head"><div><h2>الخدمات والأسعار</h2><small>أسعار الكشف المعتمدة في العيادة</small></div></div>'
-      + '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الخدمة</th><th>سعر الكشف</th><th>يبدأ من</th><th>مدة الجلسة</th><th>الأطباء</th><th>الحالة</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    var iconOpts = ICONS.map(function (i) { return '<option value="' + i + '">' + i + '</option>'; }).join('');
+    return '<div class="panel"><div class="panel__head"><div><h2>الخدمات والأسعار</h2><small>عدّل الاسم أو السعر أو المدة واضغط حفظ، والتغيير بيظهر على الموقع فورًا</small></div></div>'
+      + (rows ? '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الخدمة</th><th>سعر الكشف</th><th>يبدأ من</th><th>المدة (دقيقة)</th><th>الأطباء</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty">مفيش خدمات مضافة</div>')
+      + '</div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>إضافة خدمة أو نوع كشف جديد</h2><small>بيظهر فورًا في صفحة الخدمات وفي خطوات الحجز</small></div></div>'
+      + '<div class="panel__body"><div class="row2">'
+      + '<div class="field"><label>اسم الخدمة</label><input class="input" id="newSvcName" placeholder="مثال: حشو تجميلي"></div>'
+      + '<div class="field"><label>وصف قصير</label><input class="input" id="newSvcDesc" placeholder="سطر واحد يظهر في كارت الخدمة"></div>'
+      + '</div><div class="row2" style="margin-top:14px">'
+      + '<div class="field"><label>سعر الكشف (جنيه)</label><input class="input" id="newSvcFee" type="number" value="150"></div>'
+      + '<div class="field"><label>يبدأ من (جنيه)</label><input class="input" id="newSvcFrom" type="number" value="1000"></div>'
+      + '</div><div class="row2" style="margin-top:14px">'
+      + '<div class="field"><label>مدة الجلسة (دقيقة)</label><input class="input" id="newSvcDur" type="number" value="30"></div>'
+      + '<div class="field"><label>الأيقونة</label><select class="input" id="newSvcIcon">' + iconOpts + '</select></div>'
+      + '</div><button class="btn" style="margin-top:18px" data-act="svcAdd">إضافة الخدمة</button></div></div>';
   }
 
   function reports() {
@@ -169,17 +191,32 @@
       + '</div></div>';
   }
 
+  function field(label, id, value, type) {
+    return '<div class="field" style="margin-top:14px"><label>' + label + '</label>'
+      + '<input class="input" id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value) + '"></div>';
+  }
+
   function settings() {
-    var st = L.load();
+    var st = L.load(), c = L.CLINIC;
     var synced = st.syncedAt ? st.syncedAt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
-    return '<div class="grid2"><div class="panel"><div class="panel__head"><div><h2>بيانات العيادة</h2><small>بتظهر في الموقع وصفحة الحجز</small></div></div>'
-      + '<div class="panel__body"><div class="field"><label>اسم العيادة</label><input class="input" value="' + L.CLINIC.name + '" readonly></div>'
-      + '<div class="field" style="margin-top:14px"><label>رقم الواتساب</label><input class="input" value="' + L.CLINIC.phoneDisplay + '" readonly></div>'
-      + '<div class="field" style="margin-top:14px"><label>العنوان</label><input class="input" value="' + L.CLINIC.address + '" readonly></div></div></div>'
-      + '<div class="panel"><div class="panel__head"><div><h2>النظام وقاعدة البيانات</h2><small>الحجوزات محفوظة على السيرفر ومتزامنة مع كل الأجهزة</small></div></div>'
+    return '<div class="grid2"><div class="panel"><div class="panel__head"><div><h2>بيانات العيادة</h2><small>أي تغيير هنا بيظهر على الموقع كله بعد الحفظ</small></div></div>'
+      + '<div class="panel__body">'
+      + field('اسم العيادة (بالعربي)', 'setName', c.name)
+      + field('الاسم بالإنجليزي', 'setNameEn', c.nameEn || 'Lumina Dental')
+      + field('الجملة التعريفية', 'setTagline', c.tagline)
+      + field('رقم الموبايل المعروض', 'setPhone', c.phoneDisplay)
+      + field('رقم الواتساب (بكود الدولة)', 'setWa', c.whatsapp)
+      + field('العنوان', 'setAddress', c.address)
+      + '<div class="field" style="margin-top:14px"><label>لوجو العيادة (صورة PNG أو JPG)</label>'
+      + '<input class="input" id="setLogo" type="file" accept="image/*">'
+      + (c.logoUrl ? '<div style="margin-top:10px; display:flex; align-items:center; gap:10px"><img src="' + c.logoUrl + '" alt="logo" style="width:54px;height:54px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line)"><span style="font-size:12.5px;color:var(--muted-2)">اللوجو الحالي</span></div>' : '<div style="margin-top:8px;font-size:12.5px;color:var(--muted-2)">مفيش لوجو مرفوع، بيظهر شكل الأسنان الافتراضي</div>')
+      + '</div>'
+      + '<button class="btn" style="margin-top:18px" data-act="settingsSave">حفظ بيانات العيادة</button></div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>النظام وقاعدة البيانات</h2><small>الحجوزات والإعدادات محفوظة على السيرفر ومتزامنة مع كل الأجهزة</small></div></div>'
       + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.2">'
       + '<div style="display:flex; justify-content:space-between"><span>حالة الاتصال</span><b style="color:var(--teal)">متصل ✓</b></div>'
       + '<div style="display:flex; justify-content:space-between"><span>حجوزات محفوظة</span><b>' + L.all().length + '</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>خدمات مضافة</span><b>' + L.SERVICES.length + '</b></div>'
       + '<div style="display:flex; justify-content:space-between"><span>آخر مزامنة</span><b>' + synced + '</b></div>'
       + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="refresh">تحديث البيانات الآن</button></div></div></div>'
       + '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>ثابتة في النموذج التجريبي</small></div></div>'
@@ -198,6 +235,7 @@
 
   function render() {
     $('#view').innerHTML = VIEWS[state.view]();
+    if (L.applyBrand) L.applyBrand();
     var t = TITLES[state.view];
     $('#pageTitle').textContent = t[0];
     $('#pageSub').textContent = t[1];
@@ -249,6 +287,59 @@
     if (act === 'done') { mutate(id, { status: 'done' }, 'تم تسجيل حضور المريض'); return; }
     if (act === 'cancel') { if (!window.confirm('متأكد من إلغاء الحجز؟')) return; mutate(id, { status: 'cancelled' }, 'تم إلغاء الحجز', closeDrawer); return; }
     if (act === 'refresh') { refresh().then(function () { window.UI.toast('تم تحديث البيانات'); }); return; }
+    if (act === 'svcSave') {
+      var tr = el.closest('tr');
+      var payload = {
+        id: id,
+        name: tr.querySelector('.svc-name').value.trim(),
+        fee: +tr.querySelector('.svc-fee').value || 0,
+        from: +tr.querySelector('.svc-from').value || 0,
+        dur: +tr.querySelector('.svc-dur').value || 30
+      };
+      var svc = L.serviceById(id);
+      if (svc) payload.icon = svc.icon;
+      saveCfg(Api.saveService(payload), 'تم حفظ الخدمة');
+      return;
+    }
+    if (act === 'svcDel') {
+      var sname = (L.serviceById(id) || {}).name || 'الخدمة';
+      if (!window.confirm('متأكد من حذف "' + sname + '"؟')) return;
+      saveCfg(Api.deleteService(id), 'تم حذف الخدمة');
+      return;
+    }
+    if (act === 'svcAdd') {
+      var nm = $('#newSvcName').value.trim();
+      if (nm.length < 3) { window.UI.toast('اكتب اسم الخدمة', 'err'); $('#newSvcName').focus(); return; }
+      saveCfg(Api.saveService({
+        name: nm,
+        desc: $('#newSvcDesc').value.trim(),
+        fee: +$('#newSvcFee').value || 0,
+        from: +$('#newSvcFrom').value || 0,
+        dur: +$('#newSvcDur').value || 30,
+        icon: $('#newSvcIcon').value,
+        sort: 100
+      }), 'تمت إضافة الخدمة');
+      return;
+    }
+    if (act === 'settingsSave') {
+      var patch = {
+        clinic_name: $('#setName').value.trim(),
+        clinic_name_en: $('#setNameEn').value.trim(),
+        tagline: $('#setTagline').value.trim(),
+        phone_display: $('#setPhone').value.trim(),
+        whatsapp: $('#setWa').value.trim(),
+        address: $('#setAddress').value.trim()
+      };
+      var file = $('#setLogo') && $('#setLogo').files && $('#setLogo').files[0];
+      var btn = el;
+      btn.disabled = true;
+      var chain = file ? Api.uploadLogo(file).then(function (url) { patch.logo_url = url; }) : Promise.resolve();
+      chain.then(function () { return Api.saveSettings(patch); })
+        .then(function (cfg) { L.applyConfig(cfg); window.UI.toast('تم حفظ بيانات العيادة'); render(); })
+        .catch(function (err) { window.UI.toast(err && err.message ? err.message : 'تعذر الحفظ، جرّب تاني', 'err'); })
+        .then(function () { btn.disabled = false; });
+      return;
+    }
     if (act === 'filter') { state.filter = el.getAttribute('data-f'); render(); return; }
     if (act === 'go') { state.view = el.getAttribute('data-view'); render(); return; }
     if (act === 'saveReply') {
@@ -274,6 +365,16 @@
   });
 
   /* ---------------- auth + sync ---------------- */
+  function saveCfg(promise, okMsg) {
+    return promise.then(function (cfg) {
+      L.applyConfig(cfg);
+      window.UI.toast(okMsg);
+      render();
+    }).catch(function (err) {
+      window.UI.toast(err && err.message ? err.message : 'تعذر الحفظ، جرّب تاني', 'err');
+    });
+  }
+
   function mutate(id, patch, okMsg, after) {
     return Api.updateBooking(id, patch).then(function (nb) {
       if (nb) L.upsert(nb);
@@ -324,6 +425,8 @@
     var btn = $('#loginForm').querySelector('button[type="submit"]');
     if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'جاري الدخول...'; }
     Api.login(em, pw).then(function () {
+      return Api.config().then(function (cfg) { L.applyConfig(cfg); }).catch(function () {});
+    }).then(function () {
       return refresh();
     }).then(function () {
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'دخول'; }
@@ -341,6 +444,8 @@
   });
 
   if (Api.isStaff()) {
-    refresh(true).then(function () { enter(); });
+    Api.config().then(function (cfg) { L.applyConfig(cfg); }).catch(function () {}).then(function () {
+      return refresh(true);
+    }).then(function () { enter(); });
   }
 })();

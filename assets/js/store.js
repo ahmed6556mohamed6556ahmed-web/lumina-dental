@@ -49,6 +49,35 @@ window.Lumina = (function () {
       bio: 'دبلومة علاج الجذور بالمجهر، وبيعالج الحالات المعقدة وإعادة العلاج.' }
   ];
 
+  var DEFAULTS = {
+    name: CLINIC.name, nameEn: 'Lumina Dental', phone: CLINIC.phoneDisplay,
+    address: CLINIC.address, whatsapp: CLINIC.whatsapp
+  };
+
+  function applyConfig(cfg) {
+    if (!cfg) return;
+    var st = cfg.settings || {};
+    if (st.clinic_name) CLINIC.name = st.clinic_name;
+    if (st.clinic_name_en) CLINIC.nameEn = st.clinic_name_en;
+    if (st.tagline) CLINIC.tagline = st.tagline;
+    if (st.phone_display) {
+      CLINIC.phoneDisplay = st.phone_display;
+      var digits = String(st.phone_display).replace(/[^0-9]/g, '');
+      if (digits.length === 11 && digits.indexOf('0') === 0) digits = '2' + digits;
+      CLINIC.phoneHref = 'tel:+' + digits;
+    }
+    if (st.whatsapp) { CLINIC.whatsapp = String(st.whatsapp).replace(/[^0-9]/g, ''); }
+    if (st.address) CLINIC.address = st.address;
+    CLINIC.logoUrl = st.logo_url || '';
+    if (cfg.services && cfg.services.length) {
+      SERVICES.length = 0;
+      cfg.services.forEach(function (x) {
+        SERVICES.push({ id: x.id, name: x.name, icon: x.icon || 'tooth', dur: x.dur,
+          fee: x.fee, from: x.from, desc: x.desc || '' });
+      });
+    }
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
@@ -163,6 +192,6 @@ window.Lumina = (function () {
     setBookings: setBookings, upsert: upsert, setBusy: setBusy, markBusy: markBusy, isBusy: isBusy,
     serviceById: serviceById, doctorById: doctorById, doctorsFor: doctorsFor,
     slots: slots, nextDays: nextDays, stats: stats, perDay: perDay,
-    iso: iso, parseISO: parseISO, fmtDate: fmtDate, fmtDateShort: fmtDateShort, fmtTime: fmtTime, pad: pad
+    DEFAULTS: DEFAULTS, applyConfig: applyConfig, iso: iso, parseISO: parseISO, fmtDate: fmtDate, fmtDateShort: fmtDateShort, fmtTime: fmtTime, pad: pad
   };
 })();

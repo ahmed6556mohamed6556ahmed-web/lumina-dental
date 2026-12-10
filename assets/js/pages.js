@@ -48,9 +48,62 @@
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
-  document.querySelectorAll('[data-render="services"]').forEach(renderServices);
-  document.querySelectorAll('[data-render="doctors"]').forEach(renderDoctors);
-  document.querySelectorAll('[data-render="priceTable"]').forEach(renderPriceTable);
+  function renderAll() {
+    document.querySelectorAll('[data-render="services"]').forEach(renderServices);
+    document.querySelectorAll('[data-render="doctors"]').forEach(renderDoctors);
+    document.querySelectorAll('[data-render="priceTable"]').forEach(renderPriceTable);
+  }
+
+  function replaceText(needle, value) {
+    if (!needle || needle === value) return;
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var node, list = [];
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.indexOf(needle) > -1) list.push(node);
+    }
+    list.forEach(function (n) { n.nodeValue = n.nodeValue.split(needle).join(value); });
+  }
+
+  function applyBrand() {
+    var c = L.CLINIC, d = L.DEFAULTS;
+    replaceText(d.name, c.name);
+    replaceText(d.nameEn, c.nameEn);
+    replaceText(d.phone, c.phoneDisplay);
+    replaceText(d.address, c.address);
+    document.title = document.title.split(d.name).join(c.name);
+    var md = document.querySelector('meta[name="description"]');
+    if (md && md.content) md.content = md.content.split(d.name).join(c.name);
+    document.querySelectorAll('a[href^="tel:"]').forEach(function (a) { a.href = c.phoneHref; });
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(function (a) {
+      a.href = a.href.replace(/wa\.me\/\d+/, 'wa.me/' + c.whatsapp);
+    });
+    if (c.logoUrl) {
+      document.querySelectorAll('.brand__mark').forEach(function (m) {
+        m.innerHTML = '<img src="' + c.logoUrl + '" alt="' + c.name + '" style="width:100%;height:100%;object-fit:contain;border-radius:inherit">';
+      });
+    }
+  }
+
+  function setupReveal() {
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+      }, { threshold: .1, rootMargin: '0px 0px -40px 0px' });
+      document.querySelectorAll('.reveal:not(.in)').forEach(function (el) { io.observe(el); });
+    } else {
+      document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+    }
+  }
+
+  L.applyBrand = applyBrand;
+
+  function boot() { applyBrand(); renderAll(); setupReveal(); }
+
+  if (window.Api && window.Api.config) {
+    window.Api.config().then(function (cfg) { L.applyConfig(cfg); }).catch(function () {}).then(boot);
+  } else {
+    boot();
+  }
 
 
   // contact form -> whatsapp
@@ -69,13 +122,4 @@
     });
   }
 
-  // re-run reveal observer for injected nodes
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, { threshold: .1, rootMargin: '0px 0px -40px 0px' });
-    document.querySelectorAll('.reveal:not(.in)').forEach(function (el) { io.observe(el); });
-  } else {
-    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
-  }
 })();

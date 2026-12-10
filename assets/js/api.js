@@ -143,10 +143,39 @@ window.Api = (function () {
     }).then(function (rows) { return norm(rows && rows[0]); });
   }
 
+  /* ---------- clinic config (name, logo, services) ---------- */
+  var cfgPromise = null;
+  function config() {
+    if (!cfgPromise) {
+      cfgPromise = rpc('lumina_public_config', {}).catch(function (e) { cfgPromise = null; throw e; });
+    }
+    return cfgPromise;
+  }
+  function keep(c) { cfgPromise = Promise.resolve(c); return c; }
+  function saveSettings(p) { return rpc('lumina_settings_save', { p: p }, true).then(keep); }
+  function saveService(svc) { return rpc('lumina_service_save', { p: svc }, true).then(keep); }
+  function deleteService(id) { return rpc('lumina_service_delete', { p_id: id }, true).then(keep); }
+  function uploadLogo(file) {
+    var ext = (file.name.split('.').pop() || 'png').toLowerCase();
+    var path = 'logo-' + Date.now() + '.' + ext;
+    return fetch(BASE + '/storage/v1/object/clinic/' + path, {
+      method: 'POST',
+      headers: {
+        'apikey': KEY, 'Authorization': 'Bearer ' + token(),
+        'Content-Type': file.type || 'image/png', 'x-upsert': 'true'
+      },
+      body: file
+    }).then(function (res) {
+      if (!res.ok) return fail(res);
+      return BASE + '/storage/v1/object/public/clinic/' + path;
+    });
+  }
+
   return {
     createBooking: createBooking, getBooking: getBooking, reschedule: reschedule,
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
-    norm: norm
+    config: config, saveSettings: saveSettings, saveService: saveService,
+    deleteService: deleteService, uploadLogo: uploadLogo, norm: norm
   };
 })();
