@@ -43,7 +43,7 @@
   function tableRows(list, limit) {
     var rows = list.slice(0, limit || list.length).map(function (b) {
       return '<tr data-act="open" data-id="' + b.id + '">'
-        + '<td><div class="who"><span class="av">' + ini(b.name) + '</span><div><b>' + b.name + '</b><small>' + b.phone + '</small></div></div></td>'
+        + '<td><div class="who"><span class="av">' + ini(b.name) + '</span><div><b>' + b.name + '</b><small>' + b.phone + ' · ' + b.code + '</small></div></div></td>'
         + '<td>' + svcName(b.serviceId) + '</td>'
         + '<td style="color:var(--muted)">' + docName(b.doctorId) + '</td>'
         + '<td style="white-space:nowrap">' + L.fmtDateShort(b.date) + '<br><small style="color:var(--muted-2)">' + L.fmtTime(b.time) + '</small></td>'
