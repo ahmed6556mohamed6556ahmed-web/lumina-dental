@@ -1,8 +1,8 @@
 /* Lumina Dental — booking wizard */
 (function () {
   'use strict';
-  var L = window.Lumina;
-  if (!L) return;
+  var L = window.Lumina, Api = window.Api;
+  if (!L || !Api) return;
   var state = { serviceId: null, doctorId: null, date: null, time: null };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -142,25 +142,41 @@
     if (!/^01[0-9]{9}$/.test(phone)) { window.UI.toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم', 'err'); $('#fPhone').focus(); return; }
     if (!state.serviceId || !state.doctorId || !state.date || !state.time) { window.UI.toast('اختار الخدمة والطبيب والميعاد الأول', 'err'); return; }
     var btn = this; btn.disabled = true; btn.textContent = 'جاري التأكيد...';
-    setTimeout(function () {
-      var b = L.add({ name: name, phone: phone, age: $('#fAge').value.trim(), notes: $('#fNotes').value.trim(), serviceId: state.serviceId, doctorId: state.doctorId, date: state.date, time: state.time });
+    Api.createBooking({
+      name: name, phone: phone, age: $('#fAge').value.trim(), notes: $('#fNotes').value.trim(),
+      serviceId: state.serviceId, doctorId: state.doctorId, date: state.date, time: state.time
+    }).then(function (b) {
+      if (!b) throw new Error('تعذر إنشاء الحجز، جرّب تاني');
+      L.markBusy(b.doctorId, b.date, b.time);
       var s = L.serviceById(b.serviceId), d = L.doctorById(b.doctorId);
       $('#doneCode').textContent = b.code;
       $('#doneDetails').innerHTML = s.name + ' — ' + d.name + '<br>' + L.fmtDate(b.date) + ' — ' + L.fmtTime(b.time);
       go('done');
       btn.disabled = false; btn.textContent = 'تأكيد الحجز';
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
-    }, 550);
+    }).catch(function (err) {
+      btn.disabled = false; btn.textContent = 'تأكيد الحجز';
+      window.UI.toast(err && err.message ? err.message : 'حصل خطأ، جرّب تاني', 'err');
+      renderSlots();
+    });
   });
 
-  // prefill from query
-  var params = new URLSearchParams(location.search);
-  var qs = params.get('service'), qd = params.get('doctor');
-  if (qd && L.doctorById(qd)) state.doctorId = qd;
-  if (qs && L.serviceById(qs)) state.serviceId = qs;
-  renderServices();
-  if (state.serviceId) {
-    $('[data-pane="1"] [data-next]').disabled = false;
-    if (!qd) { renderDoctors(); go(2); }
+  function boot() {
+    var params = new URLSearchParams(location.search);
+    var qs = params.get('service'), qd = params.get('doctor');
+    if (qd && L.doctorById(qd)) state.doctorId = qd;
+    if (qs && L.serviceById(qs)) state.serviceId = qs;
+    renderServices();
+    if (state.serviceId) {
+      $('[data-pane="1"] [data-next]').disabled = false;
+      if (!qd) { renderDoctors(); go(2); }
+    }
   }
+
+  // load the real availability for the next 14 days first
+  var today = new Date();
+  Api.busy(L.iso(today), L.iso(new Date(today.getTime() + 14 * 86400000)))
+    .then(function (rows) { L.setBusy(rows); })
+    .catch(function () { window.UI.toast('تعذر تحديث المواعيد المتاحة، جرّب تحديث الصفحة', 'err'); })
+    .then(boot);
 })();

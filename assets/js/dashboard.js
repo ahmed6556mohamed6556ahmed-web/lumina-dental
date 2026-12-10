@@ -1,8 +1,8 @@
 /* Lumina Dental — clinic dashboard */
 (function () {
   'use strict';
-  var L = window.Lumina;
-  if (!L) return;
+  var L = window.Lumina, Api = window.Api;
+  if (!L || !Api) return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var SESSION = 'lumina.session';
@@ -15,11 +15,7 @@
   function money(n) { return n.toLocaleString('en-US'); }
   function svcName(id) { var s = L.serviceById(id); return s ? s.name : '—'; }
   function docName(id) { var d = L.doctorById(id); return d ? d.name : '—'; }
-  function feeOf(id) {
-    var st = L.load();
-    if (st.prices && typeof st.prices[id] === 'number') return st.prices[id];
-    var s = L.serviceById(id); return s ? s.fee : 0;
-  }
+  function feeOf(id) { var s = L.serviceById(id); return s ? s.fee : 0; }
   function sorted() {
     return L.all().slice().sort(function (a, b) {
       if (a.date === b.date) return a.time < b.time ? -1 : 1;
@@ -131,12 +127,12 @@
       var docs = L.doctorsFor(s.id).map(function (d) { return d.name.replace('د. ', ''); }).join('، ') || '—';
       var count = L.all().filter(function (b) { return b.serviceId === s.id; }).length;
       return '<tr><td><div class="who"><span class="av" style="background:var(--mint); color:var(--teal)"><svg style="width:16px;height:16px"><use href="#i-' + s.icon + '"/></svg></span><div><b>' + s.name + '</b><small>' + count + ' حجز</small></div></div></td>'
-        + '<td><input class="input" style="padding:7px 10px; max-width:100px; font-size:13.5px" type="number" value="' + feeOf(s.id) + '" data-act="fee" data-id="' + s.id + '"> <span style="font-size:12px; color:var(--muted-2)">ج</span></td>'
+        + '<td><b style="font-family:var(--ff-head)">' + feeOf(s.id) + '</b> <span style="font-size:12px; color:var(--muted-2)">ج</span></td>'
         + '<td>' + s.from.toLocaleString('en-US') + ' ج</td><td>' + s.dur + ' دقيقة</td>'
         + '<td style="color:var(--muted); font-size:13px">' + docs + '</td>'
         + '<td><span class="status-pill st-confirmed">مفعّل</span></td></tr>';
     }).join('');
-    return '<div class="panel"><div class="panel__head"><div><h2>الخدمات والأسعار</h2><small>عدّل سعر الكشف مباشرة، والتغيير بيتحفظ في النظام</small></div></div>'
+    return '<div class="panel"><div class="panel__head"><div><h2>الخدمات والأسعار</h2><small>أسعار الكشف المعتمدة في العيادة</small></div></div>'
       + '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الخدمة</th><th>سعر الكشف</th><th>يبدأ من</th><th>مدة الجلسة</th><th>الأطباء</th><th>الحالة</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }
 
@@ -175,16 +171,19 @@
 
   function settings() {
     var st = L.load();
+    var synced = st.syncedAt ? st.syncedAt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
     return '<div class="grid2"><div class="panel"><div class="panel__head"><div><h2>بيانات العيادة</h2><small>بتظهر في الموقع وصفحة الحجز</small></div></div>'
-      + '<div class="panel__body"><div class="field"><label>اسم العيادة</label><input class="input" value="' + L.CLINIC.name + '"></div>'
-      + '<div class="field" style="margin-top:14px"><label>رقم واتساب</label><input class="input" id="setWa" value="' + (st.settings.whatsapp || '') + '"></div>'
-      + '<div class="field" style="margin-top:14px"><label>التذكير قبل الموعد (بالساعات)</label><input class="input" id="setRem" type="number" value="' + (st.settings.reminderHours || 24) + '"></div>'
-      + '<button class="btn" style="margin-top:18px" data-act="saveSettings">حفظ التغييرات</button></div></div>'
+      + '<div class="panel__body"><div class="field"><label>اسم العيادة</label><input class="input" value="' + L.CLINIC.name + '" readonly></div>'
+      + '<div class="field" style="margin-top:14px"><label>رقم الواتساب</label><input class="input" value="' + L.CLINIC.phoneDisplay + '" readonly></div>'
+      + '<div class="field" style="margin-top:14px"><label>العنوان</label><input class="input" value="' + L.CLINIC.address + '" readonly></div></div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>النظام وقاعدة البيانات</h2><small>الحجوزات محفوظة على السيرفر ومتزامنة مع كل الأجهزة</small></div></div>'
+      + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.2">'
+      + '<div style="display:flex; justify-content:space-between"><span>حالة الاتصال</span><b style="color:var(--teal)">متصل ✓</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>حجوزات محفوظة</span><b>' + L.all().length + '</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>آخر مزامنة</span><b>' + synced + '</b></div>'
+      + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="refresh">تحديث البيانات الآن</button></div></div></div>'
       + '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>ثابتة في النموذج التجريبي</small></div></div>'
-      + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.1">السبت – الخميس: 10:00 ص – 9:00 م<br>الجمعة: 2:00 م – 9:00 م<br><span style="color:var(--muted-2); font-size:12.5px">مدة الجلسة 30 دقيقة، وآخر ميعاد قبل الإغلاق بنص ساعة.</span></div></div></div>'
-      + '<div class="panel"><div class="panel__head"><div><h2>البيانات التجريبية</h2><small>كل البيانات محفوظة في المتصفح بتاعك فقط</small></div></div>'
-      + '<div class="panel__body" style="display:flex; gap:12px; flex-wrap:wrap"><button class="btn btn--ghost" data-act="reset">إعادة تعيين البيانات</button>'
-      + '<span style="font-size:13px; color:var(--muted-2); align-self:center">بيرجّع الحجوزات للحالة الأصلية للنموذج.</span></div></div>';
+      + '<div class="panel__body" style="font-size:14px; color:var(--muted); line-height:2.1">السبت – الخميس: 10:00 ص – 9:00 م<br>الجمعة: 2:00 م – 9:00 م<br><span style="color:var(--muted-2); font-size:12.5px">مدة الجلسة 30 دقيقة، وآخر ميعاد قبل الإغلاق بنص ساعة.</span></div></div>';
   }
 
   var VIEWS = { overview: overview, bookings: bookings, patients: patients, services: services, reports: reports, settings: settings };
@@ -242,32 +241,24 @@
     if (!el) return;
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (act === 'open') { openDrawer(id); return; }
-    if (act === 'confirm') { L.update(id, { status: 'confirmed', reply: L.byId(id).reply || 'تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق.' }); window.UI.toast('تم تأكيد الحجز'); render(); openDrawer(id); return; }
-    if (act === 'done') { L.update(id, { status: 'done' }); window.UI.toast('تم تسجيل حضور المريض'); render(); return; }
-    if (act === 'cancel') { if (!window.confirm('متأكد من إلغاء الحجز؟')) return; L.update(id, { status: 'cancelled' }); window.UI.toast('تم إلغاء الحجز'); render(); closeDrawer(); return; }
+    if (act === 'confirm') {
+      var cur = L.byId(id);
+      mutate(id, { status: 'confirmed', reply: (cur && cur.reply) || 'تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق.' }, 'تم تأكيد الحجز', function () { openDrawer(id); });
+      return;
+    }
+    if (act === 'done') { mutate(id, { status: 'done' }, 'تم تسجيل حضور المريض'); return; }
+    if (act === 'cancel') { if (!window.confirm('متأكد من إلغاء الحجز؟')) return; mutate(id, { status: 'cancelled' }, 'تم إلغاء الحجز', closeDrawer); return; }
+    if (act === 'refresh') { refresh().then(function () { window.UI.toast('تم تحديث البيانات'); }); return; }
     if (act === 'filter') { state.filter = el.getAttribute('data-f'); render(); return; }
     if (act === 'go') { state.view = el.getAttribute('data-view'); render(); return; }
     if (act === 'saveReply') {
-      L.update(id, { reply: $('#dwReply').value.trim(), date: $('#dwDate').value, time: $('#dwTime').value });
-      window.UI.toast('تم حفظ التغييرات'); render(); closeDrawer(); return;
+      mutate(id, { reply: $('#dwReply').value.trim(), date: $('#dwDate').value, time: $('#dwTime').value }, 'تم حفظ التغييرات', closeDrawer);
+      return;
     }
-    if (act === 'saveSettings') {
-      var st = L.load(); st.settings.whatsapp = $('#setWa').value.trim(); st.settings.reminderHours = +$('#setRem').value || 24; L.save();
-      window.UI.toast('تم حفظ الإعدادات'); return;
-    }
-    if (act === 'reset') {
-      if (!window.confirm('هترجع كل البيانات التجريبية للحالة الأصلية. متأكد؟')) return;
-      L.reset(); window.UI.toast('تمت إعادة تعيين البيانات'); render(); return;
-    }
+
   });
 
-  document.addEventListener('change', function (e) {
-    var el = e.target;
-    if (el.getAttribute && el.getAttribute('data-act') === 'fee') {
-      var st = L.load(); st.prices = st.prices || {}; st.prices[el.getAttribute('data-id')] = +el.value || 0; L.save();
-      window.UI.toast('تم تحديث سعر الكشف');
-    }
-  });
+  /* fees are fixed clinic prices; no inline editing */
 
   $('#drawer').addEventListener('click', function (e) { if (e.target.hasAttribute('data-close')) closeDrawer(); });
   $$('.side a.nav-item[data-view]').forEach(function (a) {
@@ -282,21 +273,74 @@
     sessionStorage.removeItem(SESSION); location.reload();
   });
 
-  /* ---------------- auth ---------------- */
+  /* ---------------- auth + sync ---------------- */
+  function mutate(id, patch, okMsg, after) {
+    return Api.updateBooking(id, patch).then(function (nb) {
+      if (nb) L.upsert(nb);
+      if (okMsg) window.UI.toast(okMsg);
+      render();
+      if (after) after();
+    }).catch(function (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        Api.logout();
+        window.UI.toast('انتهت الجلسة، سجّل الدخول تاني', 'err');
+        setTimeout(function () { location.reload(); }, 900);
+        return;
+      }
+      window.UI.toast(err && err.message ? err.message : 'تعذر حفظ التغيير، جرّب تاني', 'err');
+    });
+  }
+
+  var syncing = false, timer = null;
+  function refresh(silent) {
+    if (syncing) return Promise.resolve();
+    syncing = true;
+    return Api.listBookings().then(function (list) {
+      syncing = false;
+      L.setBookings(list);
+      if ($('#app').style.display !== 'none') render();
+    }).catch(function (err) {
+      syncing = false;
+      if (err && (err.status === 401 || err.status === 403)) {
+        Api.logout();
+        if (!silent) window.UI.toast('انتهت الجلسة، سجّل الدخول تاني', 'err');
+        setTimeout(function () { location.reload(); }, 900);
+        return;
+      }
+      if (!silent) window.UI.toast('تعذر تحديث البيانات من السيرفر', 'err');
+    });
+  }
+
   function enter() {
     $('#loginScreen').style.display = 'none';
     $('#app').style.display = 'grid';
     render();
+    if (!timer) timer = setInterval(function () { refresh(true); }, 20000);
   }
+
   $('#loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var em = $('#lEmail').value.trim(), pw = $('#lPass').value;
-    if (em.toLowerCase() === CREDS.email && pw === CREDS.pass) { sessionStorage.setItem(SESSION, '1'); enter(); }
-    else { window.UI.toast('بيانات الدخول غير صحيحة — جرّب الدخول التجريبي', 'err'); }
+    var btn = $('#loginForm').querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'جاري الدخول...'; }
+    Api.login(em, pw).then(function () {
+      return refresh();
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'دخول'; }
+      enter();
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'دخول'; }
+      window.UI.toast(err && err.message ? err.message : 'بيانات الدخول غير صحيحة', 'err');
+    });
   });
+
   $('#demoLogin').addEventListener('click', function () {
-    $('#lEmail').value = CREDS.email; $('#lPass').value = CREDS.pass;
-    sessionStorage.setItem(SESSION, '1'); enter();
+    $('#lEmail').value = CREDS.email;
+    $('#lPass').value = CREDS.pass;
+    $('#loginForm').dispatchEvent(new Event('submit', { cancelable: true }));
   });
-  if (sessionStorage.getItem(SESSION)) enter();
+
+  if (Api.isStaff()) {
+    refresh(true).then(function () { enter(); });
+  }
 })();

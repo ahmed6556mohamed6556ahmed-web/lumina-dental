@@ -1,11 +1,11 @@
 /* Lumina Dental — booking lookup / reschedule / cancel */
 (function () {
   'use strict';
-  var L = window.Lumina;
-  if (!L) return;
+  var L = window.Lumina, Api = window.Api;
+  if (!L || !Api) return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var current = null, rescheduling = false;
+  var current = null;
 
   var STATUS = {
     new: { cls: 'st-new', label: 'بانتظار التأكيد' },
@@ -20,6 +20,7 @@
   }
 
   function render(b) {
+    current = b;
     var s = L.serviceById(b.serviceId), d = L.doctorById(b.doctorId);
     var steps = [
       { t: 'تم استلام الحجز', s: L.fmtDateShort(b.date) + ' — ' + L.fmtTime(b.time), done: true },
@@ -67,9 +68,14 @@
     if (rc) rc.addEventListener('click', openReschedule);
     if (cc) cc.addEventListener('click', function () {
       if (!window.confirm('متأكد إنك عايز تلغي الحجز؟')) return;
-      L.update(b.id, { status: 'cancelled' });
-      window.UI.toast('تم إلغاء الحجز');
-      render(L.byId(b.id));
+      cc.disabled = true;
+      Api.cancelBooking(b.code, b.phone).then(function (nb) {
+        window.UI.toast('تم إلغاء الحجز');
+        render(nb || Object.assign({}, b, { status: 'cancelled' }));
+      }).catch(function (err) {
+        cc.disabled = false;
+        window.UI.toast(err && err.message ? err.message : 'تعذر إلغاء الحجز، جرّب تاني', 'err');
+      });
     });
   }
 
@@ -95,32 +101,51 @@
         }).join('') : '<div class="empty" style="grid-column:1/-1">مفيش مواعيد متاحة في اليوم ده.</div>';
         $$('#rslots .slot').forEach(function (sb) {
           sb.addEventListener('click', function () {
-            L.update(b.id, { date: iso, time: sb.getAttribute('data-time'), status: 'new' });
-            window.UI.toast('تم تحديث الموعد، في انتظار تأكيد العيادة');
-            render(L.byId(b.id));
+            sb.disabled = true;
+            Api.reschedule(b.code, b.phone, iso, sb.getAttribute('data-time')).then(function (nb) {
+              window.UI.toast('تم تحديث الموعد، في انتظار تأكيد العيادة');
+              render(nb || b);
+            }).catch(function (err) {
+              sb.disabled = false;
+              window.UI.toast(err && err.message ? err.message : 'تعذر تعديل الموعد، جرّب تاني', 'err');
+            });
           });
         });
       });
     });
   }
 
+  function errorBox(msg) {
+    $('#trackResult').innerHTML = '<div class="track-card"><div class="empty">'
+      + '<svg style="width:38px;height:38px;color:var(--muted-2);margin-bottom:10px"><use href="#i-search"/></svg><br>' + msg + '</div></div>';
+  }
+
   $('#trackForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var code = $('#tCode').value.trim(), phone = $('#tPhone').value.trim();
-    var b = L.byCode(code, phone);
-    if (!b) {
-      $('#trackResult').innerHTML = '<div class="track-card"><div class="empty"><svg style="width:38px;height:38px;color:var(--muted-2);margin-bottom:10px"><use href="#i-search"/></svg><br>مفيش حجز بالكود والرقم دول. راجع الكود أو جرّب رقم الموبايل اللي حجزت بيه.</div></div>';
-      return;
-    }
-    current = b;
-    render(b);
+    var btn = $('#trackForm').querySelector('button[type="submit"]') || $('#trackForm button');
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'جاري البحث...'; }
+    $('#trackResult').innerHTML = '<div class="track-card"><div class="empty">بندور على حجزك…</div></div>';
+    Api.getBooking(code, phone).then(function (b) {
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'متابعة'; }
+      if (!b) {
+        errorBox('مفيش حجز بالكود والرقم دول. راجع الكود أو جرّب رقم الموبايل اللي حجزت بيه.');
+        return;
+      }
+      render(b);
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'متابعة'; }
+      if (err && /PGRST202|does not exist|permission/i.test(err.message || '')) {
+        errorBox('مفيش حجز بالكود والرقم دول. راجع الكود أو جرّب رقم الموبايل اللي حجزت بيه.');
+      } else {
+        errorBox(err && err.message ? err.message : 'تعذر الاتصال بالنظام، جرّب تاني بعد لحظات.');
+      }
+    });
   });
 
-  // demo hint
-  var all = L.all();
-  var todayISO = L.iso(new Date());
-  var demo = all.filter(function (b) { return b.status === 'confirmed' && b.date >= todayISO; })[0] || all[0];
-  if (demo) {
-    $('#demoHint').innerHTML = 'للتجربة: كود <b>' + demo.code + '</b> ورقم <b>' + demo.phone + '</b>';
-  }
+  // availability for the reschedule picker
+  var today = new Date();
+  Api.busy(L.iso(today), L.iso(new Date(today.getTime() + 14 * 86400000)))
+    .then(function (rows) { L.setBusy(rows); })
+    .catch(function () {});
 })();
