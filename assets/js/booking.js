@@ -155,6 +155,38 @@
       + '<div class="summary__row"><span>سعر الكشف</span><b>' + s.fee + ' جنيه</b></div>';
   }
 
+  // copy the booking code from the confirmation screen
+  var copyBtn = $('#copyCode');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var el = $('#doneCode');
+      var code = el ? el.textContent.trim() : '';
+      if (!code) return;
+      var done = function () { window.UI.toast('تم نسخ الكود ' + code); };
+      var manual = function () {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = code;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          done();
+        } catch (e) {
+          window.UI.toast('الكود: ' + code + ' — انسخه يدوي', 'err');
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(manual);
+      } else {
+        manual();
+      }
+    });
+  }
+
   // nav buttons
   $$('[data-next]').forEach(function (b) {
     b.addEventListener('click', function () {
