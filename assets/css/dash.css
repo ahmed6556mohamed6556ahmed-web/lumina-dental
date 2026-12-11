@@ -224,6 +224,6 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
 }
 @media (max-width:520px){
   .hour-row{flex-wrap:wrap; gap:8px}
-  .hour-row label{min-width:auto !important}
-  .hour-row .input[type="time"]{flex:1 1 96px; max-width:none !important; min-width:0}
+  .hour-row label{flex:1 1 100%; min-width:auto !important}
+  .hour-row .input[type="time"]{flex:1 1 120px; max-width:none !important; min-width:0; font-size:13.5px}
 }
