@@ -217,7 +217,9 @@ window.Lumina = (function () {
     var list = all(), todayISO = iso(new Date());
     var todayList = list.filter(function (b) { return b.date === todayISO; });
     var revenue = list.filter(function (b) { return b.status === 'done'; }).reduce(function (s, b) {
-      var sv = serviceById(b.serviceId); return s + (sv ? sv.fee : 0);
+      var sv = serviceById(b.serviceId);
+      var amount = (b.price === null || b.price === undefined) ? (sv ? sv.fee : 0) : +b.price;
+      return s + (isNaN(amount) ? 0 : amount);
     }, 0);
     var counts = { new: 0, confirmed: 0, done: 0, cancelled: 0 };
     list.forEach(function (b) { counts[b.status] = (counts[b.status] || 0) + 1; });

@@ -47,6 +47,19 @@
       'كود الحجز: ' + b.code,
       'برجاء الحضور قبل الميعاد 10 دقايق. لو حابب تغيّر الميعاد رد على الرسالة دي وهنظبطه.'].join(nl);
   }
+  function confirmText(b) {
+    var nl = String.fromCharCode(10);
+    return ['أهلاً ' + b.name + '،',
+      'حجزك في ' + L.CLINIC.name + ' اتأكد.',
+      'الخدمة: ' + svcName(b.serviceId),
+      'الطبيب: ' + docName(b.doctorId),
+      'الموعد: ' + L.fmtDate(b.date) + ' — ' + L.fmtTime(b.time),
+      'كود الحجز: ' + b.code,
+      'برجاء الحضور قبل الميعاد 10 دقايق. لو حابب تغيّر الميعاد كلمنا على ' + L.CLINIC.phoneDisplay + '.'].join(nl);
+  }
+  function waConfirmHref(b) {
+    return 'https://wa.me/' + waNum(b.phone) + '?text=' + encodeURIComponent(confirmText(b));
+  }
   function waReminderHref(b) {
     return 'https://wa.me/' + waNum(b.phone) + '?text=' + encodeURIComponent(reminderText(b));
   }
@@ -471,13 +484,20 @@
   }
 
   /* ---------------- drawer ---------------- */
-  function openDrawer(id) {
+  function openDrawer(id, opts) {
     var b = L.byId(id);
     if (!b) return;
+    var justConfirmed = !!(opts && opts.justConfirmed);
     $('#dwTitle').textContent = b.name;
     $('#dwSub').textContent = 'كود الحجز ' + b.code + ' · ' + L.fmtDate(b.date);
-    $('#dwBody').innerHTML =
-      '<div style="display:flex; gap:10px; flex-wrap:wrap">' + pill(b.status) + '<span class="chip">' + svcName(b.serviceId) + '</span><span class="chip">' + docName(b.doctorId) + '</span></div>'
+    var banner = (justConfirmed || b.status === 'confirmed')
+      ? '<div class="confirm-banner' + (justConfirmed ? ' confirm-banner--fresh' : '') + '">'
+        + '<div class="confirm-banner__ic"><svg><use href="#i-check-c"/></svg></div>'
+        + '<div><b>' + (justConfirmed ? 'تم تأكيد الحجز' : 'الحجز مؤكد') + '</b>'
+        + '<small>' + (justConfirmed ? 'الخطوة الجاية: ابعت التأكيد للمريض على واتساب.' : 'ابعت للمريض تأكيد على واتساب في أي وقت.') + '</small></div></div>'
+      : '';
+    $('#dwBody').innerHTML = banner
+      + '<div style="display:flex; gap:10px; flex-wrap:wrap">' + pill(b.status) + '<span class="chip">' + svcName(b.serviceId) + '</span><span class="chip">' + docName(b.doctorId) + '</span></div>'
       + '<div class="summary" style="margin:0">'
       + '<div class="summary__row"><span>الموعد</span><b>' + L.fmtDate(b.date) + ' — ' + L.fmtTime(b.time) + '</b></div>'
       + '<div class="summary__row"><span>الموبايل</span><b>' + b.phone + '</b></div>'
@@ -491,7 +511,11 @@
       + '<div class="field"><label>تغيير الموعد</label><div class="row2"><input class="input" type="date" id="dwDate" value="' + b.date + '"><input class="input" type="time" id="dwTime" value="' + b.time + '"></div></div>'
       + '<div class="field"><label>المبلغ المحصل من المريض (قيمة العلاج الفعلية)</label><input class="input" id="dwPrice" type="number" min="0" placeholder="مثال: 1200" value="' + (b.price === null || b.price === undefined ? '' : b.price) + '"></div>'
       + '<div class="field"><label>طريقة الدفع</label><select class="input" id="dwPay">' + payOptions(b.paymentMethod) + '</select></div>';
-    var foot = '<button class="btn btn--block" data-act="saveReply" data-id="' + b.id + '">حفظ الرد والموعد</button>';
+    var foot = '';
+    if (b.status === 'confirmed' || justConfirmed) {
+      foot += '<a class="btn btn--block" data-act="waConfirm" data-id="' + b.id + '" target="_blank" rel="noopener" href="' + waConfirmHref(b) + '"><svg><use href="#i-wa"/></svg> ابعت تأكيد للمريض</a>';
+    }
+    foot += '<button class="btn btn--block' + ((b.status === 'confirmed' || justConfirmed) ? ' btn--ghost' : '') + '" data-act="saveReply" data-id="' + b.id + '">حفظ الرد والموعد</button>';
     foot += '<button class="btn btn--ghost btn--block" data-act="savePay" data-id="' + b.id + '">حفظ المبلغ وطريقة الدفع</button>';
     foot += '<button class="btn btn--ghost btn--block" data-act="receipt" data-id="' + b.id + '"><svg><use href="#i-print"/></svg> طباعة إيصال</button>';
     foot += '<a class="btn btn--ghost btn--block" target="_blank" rel="noopener" href="' + waReminderHref(b) + '"><svg><use href="#i-wa"/></svg> تذكير على واتساب</a>';
@@ -692,6 +716,7 @@
       return;
     }
     if (act === 'receipt') { openReceipt(id); return; }
+    if (act === 'waConfirm') { window.UI.toast('اتفتح واتساب برسالة التأكيد — ابعت الرسالة'); return; }
     if (act === 'docHours') { doctorHoursDrawer(id); return; }
     if (act === 'docHoursSave') {
       var dcur = L.doctorById(id);
@@ -743,7 +768,7 @@
     if (act === 'qbSave') { saveQuick(); return; }
     if (act === 'confirm') {
       var cur = L.byId(id);
-      mutate(id, { status: 'confirmed', reply: (cur && cur.reply) || 'تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق.' }, 'تم تأكيد الحجز', function () { openDrawer(id); });
+      mutate(id, { status: 'confirmed', reply: (cur && cur.reply) || 'تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق.' }, 'تم تأكيد الحجز', function () { openDrawer(id, { justConfirmed: true }); });
       return;
     }
     if (act === 'done') { mutate(id, { status: 'done' }, 'تم تسجيل حضور المريض'); return; }
