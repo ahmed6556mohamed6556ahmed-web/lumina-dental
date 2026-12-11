@@ -171,3 +171,54 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
 }
 .kpi--sm b{font-size:17px; line-height:1.35}
 @media (max-width:520px){ .kpi b{font-size:17px} }
+
+/* ---- reports, receipts, doctor hours, closed days ---- */
+.rep-filters{display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end}
+.rep-filters .field{margin:0}
+.rep-filters .field label{display:block; font-size:12px; color:var(--muted-2); margin-bottom:6px}
+.rep-filters .input{padding:9px 11px; font-size:13px}
+.doc-hours{font-size:12px; color:var(--muted); line-height:1.9; margin-bottom:6px; max-width:280px}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip--x{display:inline-flex; align-items:center; gap:8px; background:var(--sand); border:1px solid var(--line); border-radius:999px; padding:6px 10px; font-size:12.5px; color:var(--muted)}
+.chip--x button{border:0; background:none; color:var(--muted-2); font-size:16px; line-height:1; cursor:pointer; padding:0}
+.pay-bar{height:8px; border-radius:99px; background:#EEF2F0; overflow:hidden; margin-top:6px}
+.pay-bar i{display:block; height:100%; background:linear-gradient(90deg,#1C7A6C,#0E5C52)}
+#printArea{display:none}
+.rcpt{background:#fff; color:#0A1F1C; padding:30px 34px; width:190mm; max-width:100%; margin:0 auto; font-family:var(--ff-body)}
+.rcpt__top{display:flex; justify-content:space-between; gap:20px; border-bottom:2px solid #0E5C52; padding-bottom:16px}
+.rcpt__brand{display:flex; gap:12px; align-items:flex-start}
+.rcpt__brand b{font-family:var(--ff-head); font-size:19px; display:block}
+.rcpt__brand small{display:block; font-size:12px; color:#5B6B68; line-height:1.7}
+.rcpt__mark{width:46px; height:46px; border-radius:14px; background:#E7F3F0; color:#0E5C52; display:grid; place-items:center; flex:none}
+.rcpt__mark svg{width:24px; height:24px}
+.rcpt__brand img{width:52px; height:52px; object-fit:contain; border-radius:12px}
+.rcpt__meta{text-align:left}
+.rcpt__meta b{font-family:var(--ff-head); font-size:16px; display:block}
+.rcpt__meta small{display:block; font-size:12px; color:#5B6B68; margin-top:4px}
+.rcpt__grid{width:100%; border-collapse:collapse; margin-top:18px}
+.rcpt__grid th{text-align:right; font-size:12px; color:#5B6B68; font-weight:500; padding:7px 0; width:90px}
+.rcpt__grid td{font-size:13px; padding:7px 12px 7px 0; border-bottom:1px dashed #E3EAE7}
+.rcpt__lines{width:100%; border-collapse:collapse; margin-top:20px}
+.rcpt__lines th{font-size:12px; color:#5B6B68; text-align:right; padding:8px 0; border-bottom:1px solid #DDE6E3; font-weight:500}
+.rcpt__lines td{font-size:13px; padding:10px 0; border-bottom:1px dashed #E3EAE7}
+.rcpt__lines td:last-child, .rcpt__lines th:last-child{text-align:left; width:140px}
+.rcpt__total td{font-family:var(--ff-head); font-size:15px; border-bottom:0; border-top:2px solid #0E5C52; padding-top:12px}
+.rcpt__pay{display:flex; justify-content:space-between; gap:16px; margin-top:14px; font-size:13px; color:#3C4C49; background:#F4F8F6; border-radius:12px; padding:12px 14px}
+.rcpt__foot{display:flex; justify-content:space-between; align-items:flex-end; margin-top:38px; gap:20px}
+.rcpt__sign{font-size:12px; color:#5B6B68}
+.rcpt__sign div{width:170px; border-bottom:1px solid #9FB2AE; margin-top:34px}
+.rcpt__note{font-size:11.5px; color:#7A8B88; max-width:260px; text-align:left; line-height:1.85}
+@page{size:A4; margin:12mm}
+@media print{
+  body{background:#fff}
+  body > *:not(#printArea){display:none !important}
+  #printArea{display:block !important}
+  .rcpt{width:auto; padding:0}
+}
+@media (max-width:520px){
+  .rep-filters{width:100%}
+  .rep-filters .field{flex:1 1 140px}
+  .rep-filters .input{width:100%}
+  .rcpt__top{flex-direction:column}
+  .rcpt__meta{text-align:right}
+}

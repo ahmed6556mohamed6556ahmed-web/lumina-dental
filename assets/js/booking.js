@@ -54,7 +54,7 @@
     if (!list.length) list = L.DOCTORS;
     $('#picksDoc').innerHTML = list.map(function (d) {
       return '<button type="button" class="pick' + (state.doctorId === d.id ? ' sel' : '') + '" data-doc="' + d.id + '">'
-        + '<img src="' + d.img + '" alt="' + d.name + '">'
+        + (d.img ? '<img src="' + d.img + '" alt="' + d.name + '">' : '<span class="pick__ini">' + d.name.replace('د. ', '').trim().charAt(0) + '</span>')
         + '<span><b>' + d.name + '</b><small>' + d.role + '</small></span></button>';
     }).join('');
     $$('#picksDoc .pick').forEach(function (b) {
@@ -72,10 +72,19 @@
     $('#docNameInline').textContent = doc ? doc.name : '—';
     $('#dates').innerHTML = days.map(function (d) {
       var dow = L.parseISO(d.iso).getDay();
-      var off = doc && doc.days.indexOf(dow) === -1;
+      var closed = L.isClosed(d.iso);
+      var off = (doc && doc.days.indexOf(dow) === -1) || closed;
       return '<button type="button" class="date-btn' + (state.date === d.iso ? ' sel' : '') + '" data-date="' + d.iso + '"' + (off ? ' disabled' : '') + '>'
-        + '<small>' + (d.today ? 'النهاردة' : d.dow) + '</small><b>' + d.day + '</b><small>' + d.month + '</small></button>';
+        + '<small>' + (d.today ? 'النهاردة' : d.dow) + '</small><b>' + d.day + '</b><small>' + (closed ? 'مقفول' : d.month) + '</small></button>';
     }).join('');
+    var note = $('#closedNote');
+    if (note) {
+      var cl = days.filter(function (x) { return L.isClosed(x.iso); });
+      note.innerHTML = cl.length
+        ? '<svg><use href="#i-lock"/></svg><span>العيادة مقفولة: ' + cl.map(function (x) { return L.fmtDateShort(x.iso); }).join(' · ') + '</span>'
+        : '';
+      note.style.display = cl.length ? '' : 'none';
+    }
     $$('#dates .date-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         state.date = b.getAttribute('data-date');
@@ -106,6 +115,10 @@
   }
 
   function renderSlots() {
+    if (L.isClosed(state.date)) {
+      $('#slots').innerHTML = '<div class="empty" style="grid-column:1/-1">العيادة مقفولة في اليوم ده (إجازة)، اختار يوم تاني.</div>';
+      return;
+    }
     var list = L.slots(state.date, state.doctorId);
     if (!list.length) {
       var next = nextFreeDay();

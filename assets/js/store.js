@@ -9,7 +9,8 @@ window.Lumina = (function () {
     phoneHref: 'tel:+201220004884',
     whatsapp: '201220004884',
     address: 'شارع الجيش، أمام برج المحكمة، الزقازيق، الشرقية',
-    hours: { 0: [600, 1260], 1: [600, 1260], 2: [600, 1260], 3: [600, 1260], 4: [600, 1260], 5: [840, 1260], 6: [600, 1260] }
+    hours: { 0: [600, 1260], 1: [600, 1260], 2: [600, 1260], 3: [600, 1260], 4: [600, 1260], 5: [840, 1260], 6: [600, 1260] },
+    closedDates: []
   };
 
   var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -82,13 +83,16 @@ window.Lumina = (function () {
         }
       });
     }
+    if (Array.isArray(st.closed_dates)) {
+      CLINIC.closedDates = st.closed_dates.filter(function (x) { return typeof x === 'string' && x; });
+    }
     CLINIC.ntfyTopic = st.ntfy_topic || '';
     if (cfg.doctors && cfg.doctors.length) {
       DOCTORS.length = 0;
       cfg.doctors.forEach(function (d) {
         DOCTORS.push({ id: d.id, name: d.name, role: d.role || '', bio: d.bio || '',
-          img: d.img || 'assets/img/doc-1.jpg', days: d.days || [], services: d.services || [],
-          exp: d.exp || 12 });
+          img: d.img || '', days: d.days || [], services: d.services || [],
+          exp: (d.exp === undefined || d.exp === null) ? 0 : d.exp, hours: (d.hours && typeof d.hours === 'object') ? d.hours : {} });
       });
     }
     if (cfg.services && cfg.services.length) {
@@ -157,13 +161,39 @@ window.Lumina = (function () {
   function doctorById(id) { for (var i = 0; i < DOCTORS.length; i++) if (DOCTORS[i].id === id) return DOCTORS[i]; return null; }
   function doctorsFor(serviceId) { return DOCTORS.filter(function (d) { return d.services.indexOf(serviceId) > -1; }); }
 
+  var DOWKEY = { 0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'fri', 6: 'sat' };
+  function toMin(v) {
+    var p = String(v || '').split(':');
+    if (p.length < 2) return null;
+    var a = +p[0], b = +p[1];
+    if (isNaN(a) || isNaN(b)) return null;
+    return a * 60 + b;
+  }
+  function fmtMin(m) { return fmtTime(pad(Math.floor(m / 60)) + ':' + pad(m % 60)); }
+  /* doctor's own hours for a weekday; falls back to the clinic hours when the doctor has none */
+  function doctorHours(doc, dow) {
+    var key = DOWKEY[dow];
+    var h = doc && doc.hours ? doc.hours : null;
+    if (h && Object.prototype.hasOwnProperty.call(h, key)) {
+      var raw = h[key];
+      if (typeof raw === 'string' && raw.indexOf('-') > 0) {
+        var p = raw.split('-'), a = toMin(p[0]), b = toMin(p[1]);
+        if (a !== null && b !== null && b > a) return [a, b];
+      }
+      return null;
+    }
+    return CLINIC.hours[dow] || null;
+  }
+  function isClosed(dateISO) { return CLINIC.closedDates.indexOf(dateISO) > -1; }
+
   function slots(dateISO, doctorId) {
     var doc = doctorById(doctorId);
     var d = parseISO(dateISO);
     var dow = d.getDay();
     var out = [];
     if (!doc || doc.days.indexOf(dow) === -1) return out;
-    var h = CLINIC.hours[dow];
+    if (isClosed(dateISO)) return out;
+    var h = doctorHours(doc, dow);
     if (!h) return out;
     var now = new Date();
     var isToday = iso(now) === dateISO;
@@ -214,7 +244,7 @@ window.Lumina = (function () {
     load: load, save: save, reset: reset, all: all, byId: byId, byCode: byCode,
     setBookings: setBookings, upsert: upsert, setBusy: setBusy, markBusy: markBusy, isBusy: isBusy,
     serviceById: serviceById, doctorById: doctorById, doctorsFor: doctorsFor,
-    slots: slots, nextDays: nextDays, stats: stats, perDay: perDay,
+    slots: slots, nextDays: nextDays, doctorHours: doctorHours, isClosed: isClosed, fmtMin: fmtMin, DOWKEY: DOWKEY, stats: stats, perDay: perDay,
     DEFAULTS: DEFAULTS, applyConfig: applyConfig, iso: iso, parseISO: parseISO, fmtDate: fmtDate, fmtDateShort: fmtDateShort, fmtTime: fmtTime, pad: pad
   };
 })();

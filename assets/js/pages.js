@@ -15,15 +15,31 @@
       + '</article>';
   }
 
+  function hoursLine(d) {
+    var groups = {}, order = [];
+    d.days.forEach(function (i) {
+      var h = L.doctorHours(d, i);
+      if (!h) return;
+      var k = h[0] + '-' + h[1];
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(L.DAYS[i]);
+    });
+    return order.map(function (k) {
+      var p = k.split('-');
+      return groups[k].join(' و') + ': ' + L.fmtMin(+p[0]) + ' — ' + L.fmtMin(+p[1]);
+    }).join(' · ');
+  }
+
   function doctorCard(d) {
     var days = d.days.map(function (i) { return '<span class="chip chip--on">' + L.DAYS[i] + '</span>'; }).join('');
     return '<article class="doc reveal">'
-      + '<div class="doc__ph"><img src="' + d.img + '" alt="' + d.name + '" loading="lazy">'
-      + '<span class="doc__badge">' + d.exp + ' سنة خبرة</span></div>'
+      + '<div class="doc__ph">' + (d.img ? '<img src="' + d.img + '" alt="' + d.name + '" loading="lazy">' : '<span class="doc__ini">' + d.name.replace('د. ', '').trim().charAt(0) + '</span>')
+      + (d.exp ? '<span class="doc__badge">' + d.exp + ' سنة خبرة</span>' : '') + '</div>'
       + '<div class="doc__body"><h3>' + d.name + '</h3>'
       + '<div class="doc__role">' + d.role + '</div>'
       + '<p class="doc__bio">' + d.bio + '</p>'
       + '<div class="doc__days">' + days + '</div>'
+      + (hoursLine(d) ? '<div class="doc__hours"><svg><use href="#i-clock"/></svg><span>' + hoursLine(d) + '</span></div>' : '')
       + '<a class="btn btn--ghost btn--sm btn--block" href="booking.html?doctor=' + d.id + '">احجز مع ' + d.name.replace('د. ', 'د. ') + '</a>'
       + '</div></article>';
   }

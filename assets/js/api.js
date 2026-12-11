@@ -24,7 +24,8 @@ window.Api = (function () {
       id: r.id, code: r.code, name: r.name, phone: r.phone, age: r.age || '',
       notes: r.notes || '', serviceId: r.service_id, doctorId: r.doctor_id,
       date: r.appt_date, time: r.appt_time, status: r.status,
-      reply: r.reply || '', createdAt: r.created_at, price: (r.price === null || r.price === undefined) ? null : +r.price
+      reply: r.reply || '', createdAt: r.created_at, price: (r.price === null || r.price === undefined) ? null : +r.price,
+      paymentMethod: r.payment_method || ''
     };
   }
 
@@ -41,6 +42,7 @@ window.Api = (function () {
     if (p.status !== undefined) o.status = p.status;
     if (p.reply !== undefined) o.reply = p.reply;
     if (p.price !== undefined) o.price = p.price;
+    if (p.paymentMethod !== undefined) o.payment_method = p.paymentMethod;
     return o;
   }
 
@@ -100,10 +102,12 @@ window.Api = (function () {
   /* ---------- staff ---------- */
 
   function login(email, password) {
+    var em = String(email || '').trim().toLowerCase();
+    if (em.indexOf('@') === -1) em = em + '@lumina-dental.com';
     return fetch(BASE + '/auth/v1/token?grant_type=password', {
       method: 'POST',
       headers: { 'apikey': KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, password: password })
+      body: JSON.stringify({ email: em, password: password })
     }).then(function (res) {
       return res.text().then(function (t) {
         var j = {};
@@ -169,6 +173,9 @@ window.Api = (function () {
   function saveDoctor(doc) { return rpc('lumina_doctor_save', { p: doc }, true).then(keep); }
   function deleteDoctor(id) { return rpc('lumina_doctor_delete', { p_id: id }, true).then(keep); }
   function setPrice(id, price) { return rpc('lumina_booking_price', { p_id: id, p_price: price }, true); }
+  function payBooking(id, price, method) {
+    return rpc('lumina_booking_pay', { p_id: id, p_price: price, p_method: method || '' }, true);
+  }
   function notifyTest() {
     var topic = (window.Lumina && window.Lumina.CLINIC && window.Lumina.CLINIC.ntfyTopic || '').trim();
     if (!topic) return Promise.reject(new Error('اكتب موضوع الإشعارات الأول'));
@@ -202,7 +209,7 @@ window.Api = (function () {
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
     config: config, saveSettings: saveSettings, saveService: saveService,
-    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, saveDoctor: saveDoctor, deleteDoctor: deleteDoctor, norm: norm,
+    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, payBooking: payBooking, saveDoctor: saveDoctor, deleteDoctor: deleteDoctor, norm: norm,
     getPatientNote: getPatientNote, savePatientNote: savePatientNote
   };
 })();

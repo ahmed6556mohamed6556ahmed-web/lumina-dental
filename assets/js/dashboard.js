@@ -10,7 +10,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var SESSION = 'lumina.session';
   var ST = { new: ['جديد', 'st-new'], confirmed: ['مؤكد', 'st-confirmed'], done: ['مكتمل', 'st-done'], cancelled: ['ملغي', 'st-cancelled'] };
-  var state = { view: 'overview', filter: 'all', q: '', range: 'all' };
+  var state = { view: 'overview', filter: 'all', q: '', range: 'all', rep: null };
 
   function pill(s) { var t = ST[s] || ST.new; return '<span class="status-pill ' + t[1] + '">' + t[0] + '</span>'; }
   function ini(n) { return (n || '?').trim().charAt(0); }
@@ -32,6 +32,7 @@
   }
   function todayISO() { return L.iso(new Date()); }
   function addDaysISO(n) { var d = new Date(); d.setDate(d.getDate() + n); return L.iso(d); }
+  state.rep = { from: addDaysISO(-29), to: todayISO(), chip: '30' };
   function waNum(p) {
     var d = String(p || '').replace(/[^0-9]/g, '');
     if (d.indexOf('0') === 0) d = '2' + d;
@@ -225,6 +226,16 @@
     }).join('');
   }
 
+  function docHoursSummary(d) {
+    var out = [];
+    L.DAYS.forEach(function (nm, i) {
+      if (d.days.indexOf(i) === -1) return;
+      var h = L.doctorHours(d, i);
+      out.push(nm + ' ' + (h ? L.fmtMin(h[0]) + '–' + L.fmtMin(h[1]) : 'مقفول'));
+    });
+    return out.length ? out.join(' · ') : 'مفيش أيام عمل محددة';
+  }
+
   function doctorsView() {
     var rows = L.DOCTORS.map(function (d) {
       var count = L.all().filter(function (b) { return b.doctorId === d.id; }).length;
@@ -234,11 +245,12 @@
         + '<td><input class="input doc-role" style="padding:7px 10px;font-size:13px;min-width:130px" value="' + esc(d.role) + '"></td>'
         + '<td>' + daysBoxes(d.days, 'doc-day') + '</td>'
         + '<td>' + svcBoxes(d.services, 'doc-svc') + '</td>'
+        + '<td><div class="doc-hours">' + docHoursSummary(d) + '</div><button class="mini-btn" data-act="docHours" data-id="' + d.id + '">تعديل المواعيد</button></td>'
         + '<td><div class="tbl__actions"><button class="mini-btn ok" data-act="docSave" data-id="' + d.id + '">حفظ</button>'
         + '<button class="mini-btn bad" data-act="docDel" data-id="' + d.id + '">حذف</button></div></td></tr>';
     }).join('');
-    return '<div class="panel"><div class="panel__head"><div><h2>الأطباء</h2><small>عدّل اسم الدكتور أو أيامه أو الخدمات اللي بيعملها، والتغيير بيظهر على الموقع وفي خطوات الحجز</small></div></div>'
-      + '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>الخدمات</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'
+    return '<div class="panel"><div class="panel__head"><div><h2>الأطباء</h2><small>عدّل اسم الدكتور أو أيامه أو مواعيده أو الخدمات اللي بيعملها، والتغيير بيظهر على الموقع وفي خطوات الحجز</small></div></div>'
+      + '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>الطبيب</th><th>التخصص</th><th>أيام العمل</th><th>الخدمات</th><th>مواعيده</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'
       + '<div class="panel"><div class="panel__head"><div><h2>إضافة دكتور جديد</h2><small>بيظهر فورًا في صفحة الأطباء وفي اختيار الدكتور وقت الحجز</small></div></div>'
       + '<div class="panel__body"><div class="row2">'
       + '<div class="field"><label>الاسم</label><input class="input" id="newDocName" placeholder="د. اسم الدكتور"></div>'
@@ -249,37 +261,114 @@
       + '<button class="btn" style="margin-top:16px" data-act="docAdd">إضافة الدكتور</button></div></div>';
   }
 
-  function reports() {
-    var all = L.all();
-    var done = all.filter(function (b) { return b.status === 'done'; }).length;
-    var cancelled = all.filter(function (b) { return b.status === 'cancelled'; }).length;
-    var attendance = done + cancelled ? Math.round(done / (done + cancelled) * 100) : 0;
-    var revenue = all.filter(function (b) { return b.status === 'done'; }).reduce(function (s, b) { return s + paidOf(b); }, 0);
+  function payLabel(m) {
+    var map = { cash: 'كاش', card: 'فيزا / ماستر', instapay: 'إنستاباي', transfer: 'تحويل بنكي' };
+    return map[m] || 'غير مسجل';
+  }
+  var PAYS = [['', 'لسه متسجلش'], ['cash', 'كاش'], ['card', 'فيزا / ماستر'], ['instapay', 'إنستاباي'], ['transfer', 'تحويل بنكي']];
+  function payOptions(cur) {
+    var c = cur || '';
+    return PAYS.map(function (m) {
+      return '<option value="' + m[0] + '"' + (c === m[0] ? ' selected' : '') + '>' + m[1] + '</option>';
+    }).join('');
+  }
+  function inRange(list, from, to) {
+    return list.filter(function (b) { return (!from || b.date >= from) && (!to || b.date <= to); });
+  }
+  function csvText(list) {
+    var lines = [['كود الحجز', 'اسم المريض', 'الموبايل', 'الخدمة', 'الطبيب', 'التاريخ', 'الوقت', 'الحالة', 'المبلغ المحصل', 'طريقة الدفع']];
+    list.forEach(function (b) {
+      lines.push([b.code, b.name, b.phone, svcName(b.serviceId), docName(b.doctorId), b.date, b.time,
+        (ST[b.status] || ST.new)[0], (b.status === 'done' ? paidOf(b) : ''), payLabel(b.paymentMethod)]);
+    });
+    return '\ufeff' + lines.map(function (r) {
+      return r.map(function (c) {
+        return '"' + String(c === null || c === undefined ? '' : c).replace(/"/g, '""') + '"';
+      }).join(',');
+    }).join('\r\n');
+  }
+  function downloadCsv(list, from, to) {
+    var blob = new Blob([csvText(list)], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'lumina-report-' + (from || 'all') + '_' + (to || 'all') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
 
-    function bars(items, total) {
+  function reports() {
+    var rep = state.rep || {};
+    var from = rep.from || '', to = rep.to || '';
+    var all = inRange(L.all(), from, to);
+    var done = all.filter(function (b) { return b.status === 'done'; });
+    var cancelled = all.filter(function (b) { return b.status === 'cancelled'; });
+    var revenue = done.reduce(function (s2, b) { return s2 + paidOf(b); }, 0);
+    var avg = done.length ? Math.round(revenue / done.length) : 0;
+    var seen = done.length + cancelled.length;
+    var attendance = seen ? Math.round(done.length / seen * 100) : 0;
+    var active = all.filter(function (b) { return b.status !== 'cancelled'; }).length;
+
+    function bars(items) {
       var max = Math.max.apply(null, items.map(function (i) { return i.n; }).concat([1]));
       return items.map(function (i) {
         return '<div style="margin-bottom:14px"><div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:6px"><span>' + i.label + '</span><b>' + i.n + '</b></div>'
           + '<div style="height:9px; background:#EEF2F0; border-radius:99px; overflow:hidden"><div style="height:100%; width:' + Math.round(i.n / max * 100) + '%; background:linear-gradient(90deg,#1C7A6C,#0E5C52); border-radius:99px"></div></div></div>';
       }).join('');
     }
-    var bySvc = L.SERVICES.map(function (s) { return { label: s.name, n: all.filter(function (b) { return b.serviceId === s.id; }).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
-    var byDoc = L.DOCTORS.map(function (d) { return { label: d.name, n: all.filter(function (b) { return b.doctorId === d.id; }).length }; }).sort(function (a, b) { return b.n - a.n; });
+    var bySvc = L.SERVICES.map(function (x) { return { label: x.name, n: all.filter(function (b) { return b.serviceId === x.id; }).length }; })
+      .sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
+    var byDoc = L.DOCTORS.map(function (d) { return { label: d.name, n: all.filter(function (b) { return b.doctorId === d.id; }).length }; })
+      .sort(function (a, b) { return b.n - a.n; });
+    var payRows = PAYS.filter(function (m) { return m[0]; }).map(function (m) {
+      var rows = done.filter(function (b) { return (b.paymentMethod || '') === m[0]; });
+      return { label: m[1], n: rows.length, sum: rows.reduce(function (s2, b) { return s2 + paidOf(b); }, 0) };
+    });
+    var noPay = done.filter(function (b) { return !b.paymentMethod; }).length;
+    var payTotal = payRows.reduce(function (s2, r) { return s2 + r.sum; }, 0) || 1;
+    var chips = [['7', 'آخر 7 أيام'], ['30', 'آخر 30 يوم'], ['month', 'الشهر ده'], ['all', 'كل الفترة']];
+    var cur = rep.chip || '30';
 
-    return '<div class="kpis kpis--3">'
-      + kpi('cal', all.length, 'إجمالي الحجوزات')
-      + kpi('check-c', attendance + '%', 'نسبة الحضور')
-      + kpi('wallet', money(revenue) + ' ج', 'إيراد الكشوفات')
+    return '<div class="panel"><div class="panel__head" style="flex-wrap:wrap; gap:12px">'
+      + '<div><h2>تقرير الفترة</h2><small>اختار الفترة اللي عايز تحللها، والأرقام بتتحسب على طول من بيانات الحجوزات</small></div>'
+      + '<div class="rep-filters">'
+      + '<div class="field"><label>من</label><input class="input" type="date" id="repFrom" value="' + from + '"></div>'
+      + '<div class="field"><label>إلى</label><input class="input" type="date" id="repTo" value="' + to + '"></div>'
+      + '<button class="btn btn--sm" data-act="repCsv"><svg><use href="#i-list"/></svg> تصدير CSV</button>'
+      + '</div></div>'
+      + '<div class="panel__body" style="display:flex; gap:8px; flex-wrap:wrap; padding-top:0">'
+      + chips.map(function (c) { return '<button class="filter-btn' + (cur === c[0] ? ' active' : '') + '" data-act="repChip" data-r="' + c[0] + '">' + c[1] + '</button>'; }).join('')
+      + '</div></div>'
+      + '<div class="kpis">'
+      + kpi('cal', all.length, 'حجوزات الفترة')
+      + kpi('check-c', done.length, 'زيارات مكتملة')
+      + kpi('wallet', money(revenue) + ' ج', 'إيراد محصل')
+      + kpi('chart', money(avg) + ' ج', 'متوسط الكشف')
       + '</div>'
-      + '<div class="grid2"><div class="panel"><div class="panel__head"><div><h2>أكثر الخدمات طلباً</h2><small>على مدار آخر 30 يوم</small></div></div><div class="panel__body">' + bars(bySvc) + '</div></div>'
-      + '<div class="panel"><div class="panel__head"><div><h2>توزيع الحجوزات على الأطباء</h2><small>حسب عدد الحجوزات</small></div></div><div class="panel__body">' + bars(byDoc) + '</div></div></div>'
-      + '<div class="panel"><div class="panel__head"><div><h2>ملخص الحالات</h2><small>توزيع كل الحجوزات على الحالات</small></div></div>'
-      + '<div class="panel__body" style="display:grid; grid-template-columns:repeat(4,1fr); gap:14px">'
-      + ['new', 'confirmed', 'done', 'cancelled'].map(function (k) {
-          var n = all.filter(function (b) { return b.status === k; }).length;
-          return '<div style="text-align:center; padding:14px; border:1px solid var(--line); border-radius:14px"><b style="font-family:var(--ff-head); font-size:24px; display:block">' + n + '</b>' + pill(k) + '</div>';
-        }).join('')
-      + '</div></div>';
+      + '<div class="grid2">'
+      + '<div class="panel"><div class="panel__head"><div><h2>أكثر الخدمات طلباً</h2><small>عدد الحجوزات في الفترة</small></div></div><div class="panel__body">' + (bySvc.length ? bars(bySvc) : '<div class="empty">مفيش بيانات في الفترة دي</div>') + '</div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>توزيع الحجوزات على الأطباء</h2><small>عدد الحجوزات في الفترة</small></div></div><div class="panel__body">' + (byDoc.length ? bars(byDoc) : '<div class="empty">مفيش بيانات في الفترة دي</div>') + '</div></div>'
+      + '</div>'
+      + '<div class="grid2">'
+      + '<div class="panel"><div class="panel__head"><div><h2>طرق الدفع</h2><small>على الزيارات المكتملة في الفترة</small></div></div><div class="panel__body">'
+      + (payRows.some(function (r) { return r.n; }) ? payRows.map(function (r) {
+          return '<div style="margin-bottom:16px"><div style="display:flex; justify-content:space-between; font-size:13.5px"><span>' + r.label + '</span><b>' + money(r.sum) + ' ج <span style="color:var(--muted-2); font-weight:400">(' + r.n + ' زيارة)</span></b></div>'
+            + '<div class="pay-bar"><i style="width:' + Math.round(r.sum / payTotal * 100) + '%"></i></div></div>';
+        }).join('') + (noPay ? '<div style="font-size:12.5px; color:var(--muted-2)">' + noPay + ' زيارة من غير طريقة دفع مسجلة</div>' : '')
+          : '<div class="empty">مفيش مدفوعات مسجلة في الفترة دي</div>')
+      + '</div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>ملخص الفترة</h2><small>أرقام سريعة تصلح للمراجعة الشهرية</small></div></div>'
+      + '<div class="panel__body" style="font-size:14px; line-height:2.4">'
+      + '<div style="display:flex; justify-content:space-between"><span>حجوزات فعلية (بدون الملغي)</span><b>' + active + '</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>ملغية</span><b>' + cancelled.length + '</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>نسبة الحضور</span><b>' + attendance + '%</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>إجمالي المحصل</span><b>' + money(revenue) + ' ج</b></div>'
+      + '<div style="display:flex; justify-content:space-between"><span>عدد المرضى في الفترة</span><b>' + Object.keys(all.reduce(function (m, b) { m[b.phone] = 1; return m; }, {})).length + '</b></div>'
+      + '<div style="font-size:12.5px; color:var(--muted-2); margin-top:10px; line-height:1.9">ملف CSV بينزل بنفس بيانات الفترة المختارة ويفتح في Excel بالعربي.</div>'
+      + '</div></div></div>'
+      + '<div class="panel"><div class="panel__head"><div><h2>تفصيل الحجوزات في الفترة</h2><small>' + all.length + ' حجز</small></div></div>'
+      + (all.length ? tableRows(all) : '<div class="empty">مفيش حجوزات في الفترة دي</div>') + '</div>';
   }
 
   function field(label, id, value, type) {
@@ -304,6 +393,20 @@
     return '<div class="panel"><div class="panel__head"><div><h2>مواعيد العمل</h2><small>شيل العلامة من اليوم لو العيادة مقفولة، والمواعيد المتاحة في صفحة الحجز بتتغير أوتوماتيك</small></div></div>'
       + '<div class="panel__body">' + rows
       + '<button class="btn" style="margin-top:16px" data-act="hoursSave">حفظ مواعيد العمل</button></div></div>';
+  }
+
+  function closedPanel() {
+    var list = (L.CLINIC.closedDates || []).slice().sort();
+    return '<div class="panel"><div class="panel__head"><div><h2>أيام الإجازة والعيادة المقفولة</h2><small>أي يوم تضيفه هنا مايتحجزش أونلاين، وبيظهر في صفحة الحجز إن العيادة مقفولة</small></div></div>'
+      + '<div class="panel__body">'
+      + '<div class="row2"><div class="field"><label>تاريخ الإجازة</label><input class="input" type="date" id="closedDate"></div>'
+      + '<div class="field" style="display:flex; align-items:flex-end"><button class="btn btn--ghost" data-act="closedAdd">إضافة اليوم</button></div></div>'
+      + (list.length
+          ? '<div class="chips" style="margin-top:16px">' + list.map(function (d) {
+              return '<span class="chip chip--x">' + L.fmtDate(d) + '<button data-act="closedDel" data-date="' + d + '" title="حذف">&times;</button></span>';
+            }).join('') + '</div>'
+          : '<div class="empty" style="margin-top:14px">مفيش أيام إجازة مسجلة، العيادة شغالة بمواعيدها العادية</div>')
+      + '</div></div>';
   }
 
   function settings() {
@@ -334,7 +437,7 @@
       + '<div class="field"><label>موضوع الإشعارات</label><input class="input" id="setNtfy" value="' + esc(c.ntfyTopic || '') + '"></div>'
       + '<div style="font-size:13px;color:var(--muted);line-height:1.95;margin-top:12px">العيادة تنزّل تطبيق <b>ntfy</b> من المتجر (مجاني)، وتضيف الموضوع اللي فوق، وبعدها كل حجز جديد هيوصلها إشعار فيه اسم المريض والخدمة والدكتور والميعاد وكود الحجز.</div>'
       + '<button class="btn btn--ghost btn--sm" style="margin-top:14px" data-act="notifyTest">ابعت إشعار تجريبي</button></div></div>'
-      + hoursPanel();
+      + hoursPanel() + closedPanel();
   }
 
   var VIEWS = { overview: overview, bookings: bookings, patients: patients, services: services, doctors: doctorsView, reports: reports, settings: settings };
@@ -343,7 +446,7 @@
     bookings: ['الحجوزات', 'كل الحجوزات — أكّد أو ألغِ أو رد على المرضى'],
     patients: ['المرضى', 'ملفات المرضى وعدد الزيارات'],
     services: ['الخدمات والأسعار', 'عدّل أسعار الكشف والخدمات'],
-    doctors: ['الأطباء', 'أيام العمل والخدمات اللي كل دكتور بيعملها'],
+    doctors: ['الأطباء', 'أيام العمل والمواعيد والخدمات اللي كل دكتور بيعملها'],
     reports: ['التقارير', 'أداء العيادة والإيرادات'],
     settings: ['الإعدادات', 'بيانات العيادة والتذكيرات']
   };
@@ -381,13 +484,16 @@
       + '<div class="summary__row"><span>السن</span><b>' + (b.age || '—') + '</b></div>'
       + '<div class="summary__row"><span>سعر الكشف</span><b>' + feeOf(b.serviceId) + ' جنيه</b></div>'
       + '<div class="summary__row"><span>المبلغ المحصل</span><b>' + (b.price === null || b.price === undefined ? 'لسه متسجلش' : money(b.price) + ' جنيه') + '</b></div>'
+      + '<div class="summary__row"><span>طريقة الدفع</span><b>' + payLabel(b.paymentMethod) + '</b></div>'
       + '</div>'
       + '<div class="field"><label>ملاحظات المريض</label><div class="note" style="background:#FAFCFB; border-color:var(--line); color:var(--muted)">' + (b.notes || 'لا يوجد') + '</div></div>'
       + '<div class="field"><label>رسالة للعيادة (بتظهر للمريض في متابعة الحجز)</label><textarea class="textarea" id="dwReply" placeholder="مثال: تم تأكيد الموعد، برجاء الحضور قبل الميعاد 10 دقايق">' + (b.reply || '') + '</textarea></div>'
       + '<div class="field"><label>تغيير الموعد</label><div class="row2"><input class="input" type="date" id="dwDate" value="' + b.date + '"><input class="input" type="time" id="dwTime" value="' + b.time + '"></div></div>'
-      + '<div class="field"><label>المبلغ المحصل من المريض (قيمة العلاج الفعلية)</label><input class="input" id="dwPrice" type="number" min="0" placeholder="مثال: 1200" value="' + (b.price === null || b.price === undefined ? '' : b.price) + '"></div>';
+      + '<div class="field"><label>المبلغ المحصل من المريض (قيمة العلاج الفعلية)</label><input class="input" id="dwPrice" type="number" min="0" placeholder="مثال: 1200" value="' + (b.price === null || b.price === undefined ? '' : b.price) + '"></div>'
+      + '<div class="field"><label>طريقة الدفع</label><select class="input" id="dwPay">' + payOptions(b.paymentMethod) + '</select></div>';
     var foot = '<button class="btn btn--block" data-act="saveReply" data-id="' + b.id + '">حفظ الرد والموعد</button>';
-    foot += '<button class="btn btn--ghost btn--block" data-act="savePrice" data-id="' + b.id + '">حفظ المبلغ المحصل</button>';
+    foot += '<button class="btn btn--ghost btn--block" data-act="savePay" data-id="' + b.id + '">حفظ المبلغ وطريقة الدفع</button>';
+    foot += '<button class="btn btn--ghost btn--block" data-act="receipt" data-id="' + b.id + '"><svg><use href="#i-print"/></svg> طباعة إيصال</button>';
     foot += '<a class="btn btn--ghost btn--block" target="_blank" rel="noopener" href="' + waReminderHref(b) + '"><svg><use href="#i-wa"/></svg> تذكير على واتساب</a>';
     if (b.status === 'new') foot += '<button class="btn btn--gold" data-act="confirm" data-id="' + b.id + '">تأكيد</button>';
     if (b.status !== 'cancelled' && b.status !== 'done') foot += '<button class="btn btn--ghost" data-act="cancel" data-id="' + b.id + '" style="color:var(--danger)">إلغاء</button>';
@@ -395,6 +501,64 @@
     $('#drawer').classList.add('open');
   }
   function closeDrawer() { $('#drawer').classList.remove('open'); }
+
+  function openReceipt(id) {
+    var b = L.byId(id);
+    if (!b) return;
+    var c = L.CLINIC;
+    var amount = paidOf(b);
+    var today = todayISO();
+    var rcNo = b.code + '/' + today.replace(/-/g, '').slice(2);
+    var area = $('#printArea');
+    if (!area) { window.UI.toast('تعذر تجهيز الإيصال، حدّث الصفحة', 'err'); return; }
+    area.innerHTML = '<div class="rcpt">'
+      + '<div class="rcpt__top">'
+      + '<div class="rcpt__brand">'
+      + (c.logoUrl ? '<img src="' + c.logoUrl + '" alt="">' : '<span class="rcpt__mark"><svg><use href="#i-tooth"/></svg></span>')
+      + '<div><b>' + esc(c.name) + '</b><small>' + esc(c.tagline) + '</small><small>' + esc(c.address) + '</small><small dir="ltr">' + esc(c.phoneDisplay) + '</small></div>'
+      + '</div>'
+      + '<div class="rcpt__meta"><b>إيصال استلام نقدية</b><small>رقم الإيصال: ' + esc(rcNo) + '</small><small>تاريخ الإصدار: ' + L.fmtDate(today) + '</small></div>'
+      + '</div>'
+      + '<table class="rcpt__grid"><tbody>'
+      + '<tr><th>اسم المريض</th><td>' + esc(b.name) + '</td><th>الموبايل</th><td dir="ltr">' + esc(b.phone) + '</td></tr>'
+      + '<tr><th>الخدمة</th><td>' + svcName(b.serviceId) + '</td><th>الطبيب</th><td>' + docName(b.doctorId) + '</td></tr>'
+      + '<tr><th>موعد الزيارة</th><td>' + L.fmtDate(b.date) + ' — ' + L.fmtTime(b.time) + '</td><th>كود الحجز</th><td dir="ltr">' + esc(b.code) + '</td></tr>'
+      + '</tbody></table>'
+      + '<table class="rcpt__lines"><thead><tr><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'
+      + '<tr><td>' + svcName(b.serviceId) + (b.status === 'done' ? ' — زيارة مكتملة' : '') + '</td><td>' + money(amount) + ' ج</td></tr>'
+      + '<tr class="rcpt__total"><td>الإجمالي المستلم</td><td>' + money(amount) + ' ج</td></tr>'
+      + '</tbody></table>'
+      + '<div class="rcpt__pay"><span>طريقة الدفع: <b>' + payLabel(b.paymentMethod) + '</b></span>'
+      + '<span>المبلغ: <b>' + money(amount) + ' جنيه مصري</b></span></div>'
+      + '<div class="rcpt__foot"><div class="rcpt__sign">توقيع المستلم<div></div></div>'
+      + '<div class="rcpt__note">شكراً لزيارتكم ' + esc(c.name) + '. الإيصال صادر إلكترونياً من نظام العيادة، ونسخة منه محفوظة في ملف المريض.</div></div>'
+      + '</div>';
+    window.print();
+  }
+
+  function doctorHoursDrawer(id) {
+    var d = L.doctorById(id);
+    if (!d) return;
+    var rows = L.DAYS.map(function (nm, i) {
+      var working = d.days.indexOf(i) > -1;
+      var h = L.doctorHours(d, i) || L.CLINIC.hours[i] || [600, 1260];
+      var from = L.pad(Math.floor(h[0] / 60)) + ':' + L.pad(h[0] % 60);
+      var to = L.pad(Math.floor(h[1] / 60)) + ':' + L.pad(h[1] % 60);
+      return '<div class="hour-row" data-day="' + i + '">'
+        + '<label style="display:flex; align-items:center; gap:7px; min-width:96px; font-size:14px"><input type="checkbox" class="dh-on"' + (working ? ' checked' : '') + '> ' + nm + '</label>'
+        + '<input class="input dh-from" type="time" value="' + from + '" style="max-width:120px"' + (working ? '' : ' disabled') + '>'
+        + '<span style="color:var(--muted-2)">—</span>'
+        + '<input class="input dh-to" type="time" value="' + to + '" style="max-width:120px"' + (working ? '' : ' disabled') + '>'
+        + '</div>';
+    }).join('');
+    $('#dwTitle').textContent = 'مواعيد ' + d.name;
+    $('#dwSub').textContent = 'حدد ساعات كل يوم بيشتغل فيه — الأيام من غير علامة معناها الدكتور مش موجود';
+    $('#dwBody').innerHTML = '<div class="note" style="background:var(--sand); border-color:var(--line); color:var(--muted); margin:0">المواعيد دي هي اللي بتظهر للمريض في صفحة الأطباء، وبتحدد الساعات المتاحة للحجز مع الدكتور.</div>'
+      + '<div style="margin-top:6px">' + rows + '</div>';
+    $('#dwFoot').innerHTML = '<button class="btn btn--block" data-act="docHoursSave" data-id="' + id + '">حفظ المواعيد</button>'
+      + '<button class="btn btn--ghost btn--block" data-act="closeDrawer">إغلاق</button>';
+    $('#drawer').classList.add('open');
+  }
 
   function openPatient(phone) {
     var rows = L.all().filter(function (b) { return b.phone === phone; });
@@ -420,7 +584,7 @@
       + '<div class="field"><label>سجل الزيارات</label>'
       + byDate.map(function (b) {
           return '<div class="visit"><div class="visit__date"><b>' + L.fmtDateShort(b.date) + '</b><small>' + L.fmtTime(b.time) + '</small></div>'
-            + '<div class="visit__body"><b>' + svcName(b.serviceId) + '</b><small>' + docName(b.doctorId) + ' · ' + money(paidOf(b)) + ' ج</small></div>'
+            + '<div class="visit__body"><b>' + svcName(b.serviceId) + '</b><small>' + docName(b.doctorId) + ' · ' + money(paidOf(b)) + ' ج' + (b.paymentMethod ? ' · ' + payLabel(b.paymentMethod) : '') + '</small></div>'
             + pill(b.status) + '</div>';
         }).join('')
       + '</div>';
@@ -498,7 +662,7 @@
 
   /* ---------------- events ---------------- */
   document.addEventListener('change', function (e) {
-    if (e.target && e.target.classList && e.target.classList.contains('hour-on')) {
+    if (e.target && e.target.classList && (e.target.classList.contains('hour-on') || e.target.classList.contains('dh-on'))) {
       var row = e.target.closest('.hour-row');
       row.querySelectorAll('input[type="time"]').forEach(function (i) { i.disabled = !e.target.checked; });
       return;
@@ -507,6 +671,8 @@
     if (!t || !t.id) return;
     if (t.id === 'qbSvc') { fillDocs(); return; }
     if (t.id === 'qbDate' || t.id === 'qbDoc' || t.id === 'qbTime') { hintSlots(); return; }
+    if (t.id === 'repFrom') { state.rep = { from: t.value, to: state.rep.to, chip: '' }; render(); return; }
+    if (t.id === 'repTo') { state.rep = { from: state.rep.from, to: t.value, chip: '' }; render(); return; }
   });
 
   document.addEventListener('click', function (e) {
@@ -515,13 +681,63 @@
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (act === 'open') { openDrawer(id); return; }
     if (act === 'quickBook') { quickBook(); return; }
-    if (act === 'savePrice') {
+    if (act === 'savePay') {
       var pv = $('#dwPrice') ? $('#dwPrice').value : '';
-      Api.setPrice(id, pv === '' ? null : +pv).then(function () {
-        window.UI.toast('تم حفظ المبلغ');
+      var pm = $('#dwPay') ? $('#dwPay').value : '';
+      Api.payBooking(id, pv === '' ? null : +pv, pm).then(function () {
+        window.UI.toast('تم حفظ المبلغ وطريقة الدفع');
         return refresh();
       }).then(function () { openDrawer(id); })
         .catch(function (err) { window.UI.toast(err && err.message ? err.message : 'ماحفظش', 'err'); });
+      return;
+    }
+    if (act === 'receipt') { openReceipt(id); return; }
+    if (act === 'docHours') { doctorHoursDrawer(id); return; }
+    if (act === 'docHoursSave') {
+      var dcur = L.doctorById(id);
+      if (!dcur) return;
+      var hours = {}, days = [];
+      $$('#dwBody .hour-row').forEach(function (row) {
+        var day = +row.getAttribute('data-day');
+        var on = row.querySelector('.dh-on').checked;
+        if (on) {
+          days.push(day);
+          hours[L.DOWKEY[day]] = row.querySelector('.dh-from').value + '-' + row.querySelector('.dh-to').value;
+        } else {
+          hours[L.DOWKEY[day]] = '';
+        }
+      });
+      if (!days.length) { window.UI.toast('اختار يوم عمل واحد على الأقل', 'err'); return; }
+      saveCfg(Api.saveDoctor({ id: id, name: dcur.name, role: dcur.role, days: days, services: dcur.services, hours: hours }), 'تم حفظ مواعيد الدكتور')
+        .then(function () { closeDrawer(); });
+      return;
+    }
+    if (act === 'closedAdd') {
+      var dv = $('#closedDate') ? $('#closedDate').value : '';
+      if (!dv) { window.UI.toast('اختار تاريخ الإجازة', 'err'); return; }
+      var arr = (L.CLINIC.closedDates || []).slice();
+      if (arr.indexOf(dv) === -1) arr.push(dv);
+      saveCfg(Api.saveSettings({ closed_dates: arr }), 'تم إضافة يوم الإجازة');
+      return;
+    }
+    if (act === 'closedDel') {
+      var dd = el.getAttribute('data-date');
+      var arr2 = (L.CLINIC.closedDates || []).filter(function (x) { return x !== dd; });
+      saveCfg(Api.saveSettings({ closed_dates: arr2 }), 'تم حذف يوم الإجازة');
+      return;
+    }
+    if (act === 'repCsv') {
+      downloadCsv(inRange(L.all(), state.rep.from, state.rep.to), state.rep.from, state.rep.to);
+      window.UI.toast('تم تنزيل ملف التقرير');
+      return;
+    }
+    if (act === 'repChip') {
+      var rr = el.getAttribute('data-r'), td = todayISO();
+      if (rr === '7') state.rep = { from: addDaysISO(-6), to: td, chip: '7' };
+      else if (rr === '30') state.rep = { from: addDaysISO(-29), to: td, chip: '30' };
+      else if (rr === 'month') state.rep = { from: td.slice(0, 8) + '01', to: td, chip: 'month' };
+      else state.rep = { from: '', to: '', chip: 'all' };
+      render();
       return;
     }
     if (act === 'qbSave') { saveQuick(); return; }
