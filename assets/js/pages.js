@@ -64,10 +64,46 @@
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
+  function renderDaysTable(el) {
+    var order = [6, 0, 1, 2, 3, 4, 5]; /* يبدأ بالسبت */
+    var head = '<tr><th>الطبيب</th>' + order.map(function (i) { return '<th>' + L.DAYS[i] + '</th>'; }).join('') + '</tr>';
+    var rows = L.DOCTORS.map(function (d) {
+      var cells = order.map(function (i) {
+        var on = d.days.indexOf(i) > -1;
+        var h = on ? L.doctorHours(d, i) : null;
+        return '<td data-l="' + L.DAYS[i] + '">' + (h
+          ? '<svg style="color:var(--ok);width:18px;height:18px" aria-hidden="true"><use href="#i-check"/></svg>'
+            + '<span class="sr-only">متاح من ' + L.fmtMin(h[0]) + ' لـ ' + L.fmtMin(h[1]) + '</span>'
+          : '<span style="color:var(--line)" aria-hidden="true">—</span><span class="sr-only">مش متاح</span>')
+          + '</td>';
+      }).join('');
+      return '<tr><td><b>' + d.name + '</b><br><small style="color:var(--muted-2)">' + d.role + '</small></td>' + cells + '</tr>';
+    }).join('');
+    el.innerHTML = '<div style="overflow-x:auto"><table class="price-table price-table--cards price-table--days">'
+      + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function applyToday() {
+    var now = new Date(), iso = L.iso(now), h = L.CLINIC.hours[now.getDay()];
+    var title, sub;
+    if (L.isClosed(iso) || !h) { title = 'العيادة مقفولة النهاردة'; sub = 'احجز في أقرب يوم متاح'; }
+    else {
+      var mins = now.getHours() * 60 + now.getMinutes();
+      if (mins < h[0]) { title = 'العيادة تفتح النهاردة ' + L.fmtMin(h[0]); sub = 'احجز ميعادك أونلاين'; }
+      else if (mins > h[1]) { title = 'العيادة قفلت النهاردة'; sub = 'احجز لبكرة أونلاين'; }
+      else { title = 'العيادة مفتوحة الآن'; sub = 'لحد ' + L.fmtMin(h[1]); }
+    }
+    var t = document.querySelector('[data-live="today"]');
+    var st = document.querySelector('[data-live="today-sub"]');
+    if (t) t.textContent = title;
+    if (st) st.textContent = sub;
+  }
+
   function renderAll() {
     document.querySelectorAll('[data-render="services"]').forEach(renderServices);
     document.querySelectorAll('[data-render="doctors"]').forEach(renderDoctors);
     document.querySelectorAll('[data-render="priceTable"]').forEach(renderPriceTable);
+    document.querySelectorAll('[data-render="daysTable"]').forEach(renderDaysTable);
   }
 
   function replaceText(needle, value) {
@@ -113,7 +149,7 @@
 
   L.applyBrand = applyBrand;
 
-  function boot() { applyBrand(); renderAll(); setupReveal(); }
+  function boot() { applyBrand(); renderAll(); applyToday(); setupReveal(); }
 
   if (window.Api && window.Api.config) {
     window.Api.config().then(function (cfg) { L.applyConfig(cfg); }).catch(function () {}).then(boot);
