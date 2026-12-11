@@ -10,7 +10,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var SESSION = 'lumina.session';
   var ST = { new: ['جديد', 'st-new'], confirmed: ['مؤكد', 'st-confirmed'], done: ['مكتمل', 'st-done'], cancelled: ['ملغي', 'st-cancelled'] };
-  var state = { view: 'overview', filter: 'all', q: '' };
+  var state = { view: 'overview', filter: 'all', q: '', range: 'all' };
 
   function pill(s) { var t = ST[s] || ST.new; return '<span class="status-pill ' + t[1] + '">' + t[0] + '</span>'; }
   function ini(n) { return (n || '?').trim().charAt(0); }
@@ -31,6 +31,44 @@
     });
   }
   function todayISO() { return L.iso(new Date()); }
+  function addDaysISO(n) { var d = new Date(); d.setDate(d.getDate() + n); return L.iso(d); }
+  function waNum(p) {
+    var d = String(p || '').replace(/[^0-9]/g, '');
+    if (d.indexOf('0') === 0) d = '2' + d;
+    return d;
+  }
+  function reminderText(b) {
+    var nl = String.fromCharCode(10);
+    return ['أهلاً ' + b.name + '، تذكير بموعد حضرتك في ' + L.CLINIC.name + ':',
+      'الخدمة: ' + svcName(b.serviceId),
+      'الطبيب: ' + docName(b.doctorId),
+      'الموعد: ' + L.fmtDate(b.date) + ' — ' + L.fmtTime(b.time),
+      'كود الحجز: ' + b.code,
+      'برجاء الحضور قبل الميعاد 10 دقايق. لو حابب تغيّر الميعاد رد على الرسالة دي وهنظبطه.'].join(nl);
+  }
+  function waReminderHref(b) {
+    return 'https://wa.me/' + waNum(b.phone) + '?text=' + encodeURIComponent(reminderText(b));
+  }
+  function agendaBlock(from, to) {
+    var days = [], d = L.parseISO(from), end = L.parseISO(to);
+    while (d <= end) { days.push(L.iso(d)); d.setDate(d.getDate() + 1); }
+    var html = '<div class="agenda">';
+    days.forEach(function (day) {
+      var rows = L.all().filter(function (b) { return b.date === day; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+      html += '<div class="agenda__day"><div class="agenda__head"><b>' + L.fmtDate(day) + '</b><span>'
+        + (rows.length ? rows.length + ' مواعيد' : 'مفيش مواعيد') + '</span></div>';
+      if (rows.length) {
+        html += rows.map(function (b) {
+          return '<div class="agenda__row" data-act="open" data-id="' + b.id + '">'
+            + '<span class="agenda__time">' + L.fmtTime(b.time) + '</span>'
+            + '<span class="agenda__who"><b>' + esc(b.name) + '</b><small>' + svcName(b.serviceId) + ' · ' + docName(b.doctorId) + '</small></span>'
+            + pill(b.status) + '</div>';
+        }).join('');
+      }
+      html += '</div>';
+    });
+    return html + '</div>';
+  }
 
   /* ---------------- views ---------------- */
   function kpi(icon, value, label, delta) {
@@ -91,18 +129,28 @@
 
   function bookings() {
     var list = sorted();
+    var range = state.range || 'all', from = null, to = null;
+    if (range === 'today') { from = todayISO(); to = from; }
+    else if (range === 'tomorrow') { from = addDaysISO(1); to = from; }
+    else if (range === 'week') { from = todayISO(); to = addDaysISO(6); }
+    if (from) list = list.filter(function (b) { return b.date >= from && b.date <= to; });
     if (state.filter !== 'all') list = list.filter(function (b) { return b.status === state.filter; });
     if (state.q) {
       var q = state.q.trim().toLowerCase();
       list = list.filter(function (b) { return b.name.toLowerCase().indexOf(q) > -1 || b.phone.indexOf(q) > -1 || b.code.toLowerCase().indexOf(q) > -1; });
     }
-    var tabs = [['all', 'الكل'], ['new', 'جديد'], ['confirmed', 'مؤكد'], ['done', 'مكتمل'], ['cancelled', 'ملغي']];
-    return '<div class="panel"><div class="panel__head">'
-      + '<div class="filters">' + tabs.map(function (t) {
+    var ranges = [['today', 'النهاردة'], ['tomorrow', 'بكرة'], ['week', 'هذا الأسبوع'], ['all', 'كل المواعيد']];
+    var tabs = [['all', 'كل الحالات'], ['new', 'جديد'], ['confirmed', 'مؤكد'], ['done', 'مكتمل'], ['cancelled', 'ملغي']];
+    return '<div class="panel"><div class="panel__head" style="flex-wrap:wrap; gap:10px">'
+      + '<div class="filters">' + ranges.map(function (t) {
+          return '<button class="filter-btn' + (range === t[0] ? ' active' : '') + '" data-act="range" data-r="' + t[0] + '">' + t[1] + '</button>';
+        }).join('') + '<span class="filters__sep"></span>' + tabs.map(function (t) {
           return '<button class="filter-btn' + (state.filter === t[0] ? ' active' : '') + '" data-act="filter" data-f="' + t[0] + '">' + t[1] + '</button>';
         }).join('') + '</div>'
       + '<div class="search"><svg><use href="#i-search"/></svg><input id="bSearch" placeholder="ابحث بالاسم أو الموبايل أو الكود" value="' + (state.q || '') + '"></div>'
-      + '</div>' + (list.length ? tableRows(list) : '<div class="empty">مفيش حجوزات مطابقة للفلتر ده</div>') + '</div>';
+      + '</div>'
+      + (from ? agendaBlock(from, to) : '')
+      + (list.length ? tableRows(list) : '<div class="empty">مفيش حجوزات مطابقة للفلتر ده</div>') + '</div>';
   }
 
   function patients() {
@@ -116,12 +164,12 @@
     });
     var rows = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.last < b.last ? 1 : -1; });
     var body = rows.map(function (p) {
-      return '<tr><td><div class="who"><span class="av">' + ini(p.name) + '</span><div><b>' + p.name + '</b><small>' + p.phone + '</small></div></div></td>'
+      return '<tr class="row-click" data-act="openPatient" data-phone="' + esc(p.phone) + '"><td><div class="who"><span class="av">' + ini(p.name) + '</span><div><b>' + p.name + '</b><small>' + p.phone + '</small></div></div></td>'
         + '<td>' + p.visits + '</td><td>' + svcName(p.service) + '</td>'
         + '<td style="white-space:nowrap">' + L.fmtDateShort(p.last) + '</td>'
         + '<td>' + money(p.spent) + ' ج</td><td>' + pill(p.status) + '</td></tr>';
     }).join('');
-    return '<div class="kpis" style="grid-template-columns:repeat(3,1fr)">'
+    return '<div class="kpis kpis--3">'
       + kpi('users', rows.length, 'إجمالي المرضى')
       + kpi('refresh', rows.filter(function (p) { return p.visits > 1; }).length, 'مرضى متكررين')
       + kpi('wallet', money(rows.reduce(function (s, p) { return s + p.spent; }, 0)) + ' ج', 'إجمالي المحصل')
@@ -218,7 +266,7 @@
     var bySvc = L.SERVICES.map(function (s) { return { label: s.name, n: all.filter(function (b) { return b.serviceId === s.id; }).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
     var byDoc = L.DOCTORS.map(function (d) { return { label: d.name, n: all.filter(function (b) { return b.doctorId === d.id; }).length }; }).sort(function (a, b) { return b.n - a.n; });
 
-    return '<div class="kpis" style="grid-template-columns:repeat(3,1fr)">'
+    return '<div class="kpis kpis--3">'
       + kpi('cal', all.length, 'إجمالي الحجوزات')
       + kpi('check-c', attendance + '%', 'نسبة الحضور')
       + kpi('wallet', money(revenue) + ' ج', 'إيراد الكشوفات')
@@ -340,12 +388,54 @@
       + '<div class="field"><label>المبلغ المحصل من المريض (قيمة العلاج الفعلية)</label><input class="input" id="dwPrice" type="number" min="0" placeholder="مثال: 1200" value="' + (b.price === null || b.price === undefined ? '' : b.price) + '"></div>';
     var foot = '<button class="btn btn--block" data-act="saveReply" data-id="' + b.id + '">حفظ الرد والموعد</button>';
     foot += '<button class="btn btn--ghost btn--block" data-act="savePrice" data-id="' + b.id + '">حفظ المبلغ المحصل</button>';
+    foot += '<a class="btn btn--ghost btn--block" target="_blank" rel="noopener" href="' + waReminderHref(b) + '"><svg><use href="#i-wa"/></svg> تذكير على واتساب</a>';
     if (b.status === 'new') foot += '<button class="btn btn--gold" data-act="confirm" data-id="' + b.id + '">تأكيد</button>';
     if (b.status !== 'cancelled' && b.status !== 'done') foot += '<button class="btn btn--ghost" data-act="cancel" data-id="' + b.id + '" style="color:var(--danger)">إلغاء</button>';
     $('#dwFoot').innerHTML = foot;
     $('#drawer').classList.add('open');
   }
   function closeDrawer() { $('#drawer').classList.remove('open'); }
+
+  function openPatient(phone) {
+    var rows = L.all().filter(function (b) { return b.phone === phone; });
+    if (!rows.length) return;
+    var byDate = rows.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var p = byDate[0];
+    var done = rows.filter(function (b) { return b.status === 'done'; });
+    var spent = done.reduce(function (s2, b) { return s2 + paidOf(b); }, 0);
+    var next = rows.filter(function (b) { return b.status === 'new' || b.status === 'confirmed'; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+    $('#dwTitle').textContent = p.name;
+    $('#dwSub').textContent = 'ملف المريض · ' + p.phone;
+    $('#dwBody').innerHTML =
+      '<div class="kpis" style="grid-template-columns:repeat(3,1fr); gap:10px">'
+      + '<div class="kpi" style="padding:14px 16px"><b>' + rows.length + '</b><small>زيارة</small></div>'
+      + '<div class="kpi" style="padding:14px 16px"><b>' + L.fmtDateShort(byDate[0].date) + '</b><small>آخر زيارة</small></div>'
+      + '<div class="kpi" style="padding:14px 16px"><b>' + money(spent) + ' ج</b><small>إجمالي المحصّل</small></div>'
+      + '</div>'
+      + (next ? '<div class="note" style="background:var(--mint); border-color:var(--mint-2); color:var(--teal-900); margin:0">الموعد الجاي: <b>' + L.fmtDate(next.date) + ' — ' + L.fmtTime(next.time) + '</b> · ' + svcName(next.serviceId) + '</div>' : '')
+      + '<div class="field"><label>الملاحظات الطبية</label><textarea class="textarea" id="ptNote" rows="4" placeholder="مثال: حساسية من البنسلين، ضغط مرتفع، تفضل جلسات قصيرة..."></textarea><span style="font-size:12px; color:var(--muted-2)">بتتحفظ على السيرفر وبتظهر لأي حد داخل بحساب العيادة، ومش بتظهر للمريض.</span></div>'
+      + '<div class="field"><label>سجل الزيارات</label>'
+      + byDate.map(function (b) {
+          return '<div class="visit"><div class="visit__date"><b>' + L.fmtDateShort(b.date) + '</b><small>' + L.fmtTime(b.time) + '</small></div>'
+            + '<div class="visit__body"><b>' + svcName(b.serviceId) + '</b><small>' + docName(b.doctorId) + ' · ' + money(paidOf(b)) + ' ج</small></div>'
+            + pill(b.status) + '</div>';
+        }).join('')
+      + '</div>';
+    $('#dwFoot').innerHTML = '<button class="btn btn--block" data-act="saveNote" data-phone="' + esc(phone) + '">حفظ الملاحظات الطبية</button>'
+      + (next ? '<a class="btn btn--ghost btn--block" target="_blank" rel="noopener" href="' + waReminderHref(next) + '"><svg><use href="#i-wa"/></svg> تذكير على واتساب</a>' : '')
+      + '<button class="btn btn--ghost btn--block" data-act="closeDrawer">إغلاق</button>';
+    $('#drawer').classList.add('open');
+    var noteEl = $('#ptNote');
+    if (noteEl) {
+      noteEl.value = '';
+      noteEl.placeholder = 'جاري تحميل الملاحظات...';
+      Api.getPatientNote(phone).then(function (txt) {
+        noteEl.value = txt || '';
+        noteEl.placeholder = 'مفيش ملاحظات محفوظة — اكتب ملاحظاتك الطبية هنا';
+      }).catch(function () { noteEl.value = ''; });
+    }
+  }
 
   function quickBook() {
     var today = new Date().toISOString().slice(0, 10);
@@ -546,6 +636,20 @@
       return;
     }
     if (act === 'filter') { state.filter = el.getAttribute('data-f'); render(); return; }
+    if (act === 'range') { state.range = el.getAttribute('data-r'); render(); return; }
+    if (act === 'openPatient') { openPatient(el.getAttribute('data-phone')); return; }
+    if (act === 'closeDrawer') { closeDrawer(); return; }
+    if (act === 'saveNote') {
+      var ph = el.getAttribute('data-phone');
+      var noteVal = $('#ptNote') ? $('#ptNote').value : '';
+      el.disabled = true;
+      Api.savePatientNote(ph, noteVal).then(function () {
+        window.UI.toast('تم حفظ الملاحظات الطبية');
+      }).catch(function (err) {
+        window.UI.toast(err && err.message ? err.message : 'ماحفظتش، جرّب تاني', 'err');
+      }).then(function () { el.disabled = false; });
+      return;
+    }
     if (act === 'go') { state.view = el.getAttribute('data-view'); render(); return; }
     if (act === 'saveReply') {
       mutate(id, { reply: $('#dwReply').value.trim(), date: $('#dwDate').value, time: $('#dwTime').value }, 'تم حفظ التغييرات', closeDrawer);
@@ -558,7 +662,7 @@
 
   $('#drawer').addEventListener('click', function (e) { if (e.target.hasAttribute('data-close')) closeDrawer(); });
   $$('.side a.nav-item[data-view]').forEach(function (a) {
-    a.addEventListener('click', function (e) { e.preventDefault(); state.view = a.getAttribute('data-view'); state.filter = 'all'; state.q = ''; $('#side').classList.remove('open'); render(); });
+    a.addEventListener('click', function (e) { e.preventDefault(); state.view = a.getAttribute('data-view'); state.filter = 'all'; state.q = ''; state.range = 'all'; $('#side').classList.remove('open'); render(); });
   });
   $('#menuBtn').addEventListener('click', function () { $('#side').classList.toggle('open'); });
   $('#bellBtn').addEventListener('click', function () { state.view = 'bookings'; state.filter = 'new'; render(); });

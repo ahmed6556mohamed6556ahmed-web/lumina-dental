@@ -144,6 +144,16 @@ window.Api = (function () {
     }).then(function (rows) { return norm(rows && rows[0]); });
   }
 
+
+  /* ---------- patient medical notes ---------- */
+  function getPatientNote(phone) {
+    return rpc('lumina_patient_note_get', { p_phone: phone }, true)
+      .then(function (o) { return (o && o.notes) ? o.notes : ''; });
+  }
+  function savePatientNote(phone, notes) {
+    return rpc('lumina_patient_note_save', { p_phone: phone, p_notes: notes }, true);
+  }
+
   /* ---------- clinic config (name, logo, services) ---------- */
   var cfgPromise = null;
   function config() {
@@ -192,6 +202,7 @@ window.Api = (function () {
     cancelBooking: cancelBooking, busy: busy, login: login, logout: logout,
     isStaff: isStaff, listBookings: listBookings, updateBooking: updateBooking,
     config: config, saveSettings: saveSettings, saveService: saveService,
-    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, saveDoctor: saveDoctor, deleteDoctor: deleteDoctor, norm: norm
+    deleteService: deleteService, uploadLogo: uploadLogo, notifyTest: notifyTest, setPrice: setPrice, saveDoctor: saveDoctor, deleteDoctor: deleteDoctor, norm: norm,
+    getPatientNote: getPatientNote, savePatientNote: savePatientNote
   };
 })();

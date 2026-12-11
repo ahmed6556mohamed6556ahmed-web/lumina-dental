@@ -130,3 +130,40 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
 @media (max-width: 520px) {
   .tbl th:nth-child(6), .tbl td.col-actions { display: none; }
 }
+
+/* ---- patient file, agenda, reminder ---- */
+.filters__sep{width:1px; height:22px; background:var(--line); margin:0 4px; align-self:center}
+.row-click{cursor:pointer; transition:background .15s}
+.row-click:hover{background:var(--mint)}
+.agenda{border-bottom:1px solid var(--line); padding:14px 18px; display:flex; flex-direction:column; gap:16px; background:#FCFDFC}
+.agenda__day{display:flex; flex-direction:column; gap:8px}
+.agenda__head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:6px; border-bottom:1px dashed var(--line)}
+.agenda__head b{font-family:var(--ff-head); font-size:14px; color:var(--ink)}
+.agenda__head span{font-size:12px; color:var(--muted-2)}
+.agenda__row{display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; transition:.15s}
+.agenda__row:hover{border-color:var(--mint-2); box-shadow:0 1px 2px rgba(10,31,28,.06)}
+.agenda__time{font-family:var(--ff-head); font-size:12.5px; color:var(--teal); background:var(--mint); border-radius:9px; padding:6px 9px; white-space:nowrap}
+.agenda__who{flex:1; min-width:0; display:flex; flex-direction:column}
+.agenda__who b{font-size:13.5px}
+.agenda__who small{color:var(--muted-2); font-size:11.5px}
+.visit{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px dashed var(--line)}
+.visit:last-child{border-bottom:0}
+.visit__date{min-width:96px; display:flex; flex-direction:column}
+.visit__date b{font-size:12.5px}
+.visit__date small{color:var(--muted-2); font-size:11.5px}
+.visit__body{flex:1; min-width:0; display:flex; flex-direction:column}
+.visit__body b{font-size:13px}
+.visit__body small{color:var(--muted-2); font-size:11.5px}
+.kpis--3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:980px){
+  .kpis--3{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:520px){
+  .kpis{gap:10px}
+  .kpi{padding:14px 14px}
+  .kpi b{font-size:19px}
+  .kpi small{font-size:11.5px}
+  .agenda{padding:12px}
+  .agenda__row{flex-wrap:wrap}
+  .visit__date{min-width:78px}
+}
