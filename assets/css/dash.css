@@ -86,7 +86,9 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
 @keyframes slideInL{from{transform:translateX(-26px); opacity:.7}to{transform:none; opacity:1}}
 .drawer__head{padding:20px 22px; border-bottom:1px solid var(--line); display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
 .drawer__body{padding:20px 22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px}
-.drawer__foot{padding:16px 22px; border-top:1px solid var(--line); display:flex; gap:10px}
+.drawer__foot{padding:16px 22px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:10px}
+.drawer__foot > *{flex:1 1 140px; min-width:0}
+@media (max-width:520px){ .drawer__foot > *{flex:1 1 100%} }
 
 /* login */
 .login-wrap{min-height:100vh; display:grid; grid-template-columns:1fr 1fr; background:#F3F7F6}
