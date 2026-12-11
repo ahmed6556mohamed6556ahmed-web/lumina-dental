@@ -403,6 +403,8 @@
     var p = byDate[0];
     var done = rows.filter(function (b) { return b.status === 'done'; });
     var spent = done.reduce(function (s2, b) { return s2 + paidOf(b); }, 0);
+    var lastD = L.parseISO(byDate[0].date);
+    var lastTxt = lastD.getDate() + ' ' + L.MONTHS[lastD.getMonth()];
     var next = rows.filter(function (b) { return b.status === 'new' || b.status === 'confirmed'; })
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
     $('#dwTitle').textContent = p.name;
@@ -410,7 +412,7 @@
     $('#dwBody').innerHTML =
       '<div class="kpis" style="grid-template-columns:repeat(3,1fr); gap:10px">'
       + '<div class="kpi" style="padding:14px 16px"><b>' + rows.length + '</b><small>زيارة</small></div>'
-      + '<div class="kpi" style="padding:14px 16px"><b>' + L.fmtDateShort(byDate[0].date) + '</b><small>آخر زيارة</small></div>'
+      + '<div class="kpi kpi--sm" style="padding:14px 16px"><b>' + lastTxt + '</b><small>آخر زيارة</small></div>'
       + '<div class="kpi" style="padding:14px 16px"><b>' + money(spent) + ' ج</b><small>إجمالي المحصّل</small></div>'
       + '</div>'
       + (next ? '<div class="note" style="background:var(--mint); border-color:var(--mint-2); color:var(--teal-900); margin:0">الموعد الجاي: <b>' + L.fmtDate(next.date) + ' — ' + L.fmtTime(next.time) + '</b> · ' + svcName(next.serviceId) + '</div>' : '')

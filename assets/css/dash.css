@@ -167,3 +167,5 @@ body.dash-body{background:#F3F7F6; font-size:15.5px}
   .agenda__row{flex-wrap:wrap}
   .visit__date{min-width:78px}
 }
+.kpi--sm b{font-size:17px; line-height:1.35}
+@media (max-width:520px){ .kpi b{font-size:17px} }
