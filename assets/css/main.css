@@ -517,3 +517,24 @@ svg.fill{fill:currentColor; stroke:none}
   .code-panel__note b{font-size:14.5px}
 }
 .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+
+
+/* ---------- demo (نسخة تجريبية) ---------- */
+.demobar{background:linear-gradient(90deg,#C6A15B 0%, #B98900 100%); color:#231a08; font-size:13.5px; font-weight:600}
+.demobar .wrap{display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; padding:9px 0; text-align:center; line-height:1.65}
+.demobar__tag{background:#231a08; color:#F0E3C8; border-radius:999px; padding:3px 11px; font-size:11.5px; font-weight:700; white-space:nowrap}
+.demobar__txt{max-width:920px}
+.topbar__item{display:inline-flex; align-items:center; gap:7px}
+.topbar__item svg{width:15px; height:15px; opacity:.85}
+.demo-note{background:var(--gold-soft); border:1px solid #E2D0A6; border-radius:var(--r); padding:16px 18px; margin-bottom:22px; color:#4A3A16; font-size:14.5px; line-height:1.8; text-align:start}
+.demo-note b{display:flex; align-items:center; gap:8px; font-family:var(--ff-head); font-size:15.5px; color:#231a08; margin-bottom:4px}
+.demo-note svg{width:18px; height:18px; flex:none}
+.demo-block{background:var(--mint); border:1px solid var(--mint-2); border-radius:var(--r); padding:16px 18px; margin-top:18px; color:var(--teal-900); font-size:14.5px; line-height:1.8; text-align:start}
+.demo-block b{display:block; font-family:var(--ff-head); font-size:16px; margin-bottom:3px}
+.demo-block[hidden]{display:none}
+.footer__demo{color:var(--gold); font-weight:600}
+@media (max-width:760px){
+  .demobar{font-size:12.5px}
+  .demobar .wrap{padding:8px 0; gap:6px}
+  .demobar__txt{font-size:12.5px}
+}

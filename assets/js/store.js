@@ -2,12 +2,17 @@
 window.Lumina = (function () {
   'use strict';
 
+  /* نسخة عرض (ديمو): مفيش أرقام حقيقية ومفيش حجز حقيقي.
+     لما تتبني نسخة حقيقية لعيادة، خلي DEMO = false. */
+  var DEMO = true;
+  var DEMO_PHONE = '0100 000 0000';
+
   var CLINIC = {
     name: 'لومينا دنتال',
     tagline: 'مركز متكامل لطب وتجميل الأسنان',
-    phoneDisplay: '0112 908 6484',
-    phoneHref: 'tel:+201129086484',
-    whatsapp: '201129086484',
+    phoneDisplay: DEMO_PHONE,
+    phoneHref: '',
+    whatsapp: '',
     address: 'شارع الجيش، أمام برج المحكمة، الزقازيق، الشرقية',
     hours: { 0: [600, 1260], 1: [600, 1260], 2: [600, 1260], 3: [600, 1260], 4: [600, 1260], 5: [840, 1260], 6: [600, 1260] },
     closedDates: []
@@ -61,13 +66,15 @@ window.Lumina = (function () {
     if (st.clinic_name) CLINIC.name = st.clinic_name;
     if (st.clinic_name_en) CLINIC.nameEn = st.clinic_name_en;
     if (st.tagline) CLINIC.tagline = st.tagline;
-    if (st.phone_display) {
-      CLINIC.phoneDisplay = st.phone_display;
-      var digits = String(st.phone_display).replace(/[^0-9]/g, '');
-      if (digits.length === 11 && digits.indexOf('0') === 0) digits = '2' + digits;
-      CLINIC.phoneHref = 'tel:+' + digits;
+    if (!DEMO) {
+      if (st.phone_display) {
+        CLINIC.phoneDisplay = st.phone_display;
+        var digits = String(st.phone_display).replace(/[^0-9]/g, '');
+        if (digits.length === 11 && digits.indexOf('0') === 0) digits = '2' + digits;
+        CLINIC.phoneHref = 'tel:+' + digits;
+      }
+      if (st.whatsapp) { CLINIC.whatsapp = String(st.whatsapp).replace(/[^0-9]/g, ''); }
     }
-    if (st.whatsapp) { CLINIC.whatsapp = String(st.whatsapp).replace(/[^0-9]/g, ''); }
     if (st.address) CLINIC.address = st.address;
     CLINIC.logoUrl = st.logo_url || '';
     if (st.hours && typeof st.hours === 'object') {
@@ -242,6 +249,7 @@ window.Lumina = (function () {
   }
 
   return {
+    DEMO: DEMO, DEMO_PHONE: DEMO_PHONE,
     CLINIC: CLINIC, DAYS: DAYS, MONTHS: MONTHS, SERVICES: SERVICES, DOCTORS: DOCTORS,
     load: load, save: save, reset: reset, all: all, byId: byId, byCode: byCode,
     setBookings: setBookings, upsert: upsert, setBusy: setBusy, markBusy: markBusy, isBusy: isBusy,

@@ -206,6 +206,15 @@
     if (name.length < 3) { window.UI.toast('اكتب الاسم بالكامل', 'err'); $('#fName').focus(); return; }
     if (!/^01[0-9]{9}$/.test(phone)) { window.UI.toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم', 'err'); $('#fPhone').focus(); return; }
     if (!state.serviceId || !state.doctorId || !state.date || !state.time) { window.UI.toast('اختار الخدمة والطبيب والميعاد الأول', 'err'); return; }
+    if (L.DEMO) {
+      var blk = $('#demoBlock');
+      if (blk) {
+        blk.hidden = false;
+        try { blk.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      }
+      window.UI.toast('دي نسخة تجريبية — الحجز الأونلاين متوقف', 'err');
+      return;
+    }
     var btn = this; btn.disabled = true; btn.textContent = 'جاري التأكيد...';
     Api.createBooking({
       name: name, phone: phone, age: $('#fAge').value.trim(), notes: $('#fNotes').value.trim(),

@@ -125,8 +125,11 @@
     document.title = document.title.split(d.name).join(c.name);
     var md = document.querySelector('meta[name="description"]');
     if (md && md.content) md.content = md.content.split(d.name).join(c.name);
-    document.querySelectorAll('a[href^="tel:"]').forEach(function (a) { a.href = c.phoneHref; });
+    document.querySelectorAll('a[href^="tel:"]').forEach(function (a) {
+      if (c.phoneHref) a.href = c.phoneHref; else a.removeAttribute('href');
+    });
     document.querySelectorAll('a[href*="wa.me/"]').forEach(function (a) {
+      if (L.DEMO) { a.href = 'contact.html'; return; }
       a.href = a.href.replace(/wa\.me\/\d+/, 'wa.me/' + c.whatsapp);
     });
     if (c.logoUrl) {
@@ -168,6 +171,7 @@
       var msg = cf.querySelector('[name="msg"]').value.trim();
       if (name.length < 3) { window.UI.toast('اكتب اسمك بالكامل', 'err'); return; }
       if (!/^01[0-9]{9}$/.test(phone.replace(/\s/g, ''))) { window.UI.toast('رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم', 'err'); return; }
+      if (L.DEMO || !L.CLINIC.whatsapp) { window.UI.toast('دي نسخة تجريبية — مفيش رسالة بتتبعت', 'err'); return; }
       var text = 'السلام عليكم، أنا ' + name + '\nرقم الموبايل: ' + phone + (msg ? '\n' + msg : '');
       window.open('https://wa.me/' + L.CLINIC.whatsapp + '?text=' + encodeURIComponent(text), '_blank');
       window.UI.toast('فتحنا لك واتساب العيادة برسالتك');
